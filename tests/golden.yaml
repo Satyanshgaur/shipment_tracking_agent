@@ -1,0 +1,27 @@
+# Scenario sheet: the answer each mock shipment was designed to produce.
+# Written by hand from the scenario design, not copied from diagnosis output.
+# stage = current milestone, bottleneck = bottleneck.kind, stale = stale.kind.
+XS1001: {stage: FLIGHT_ARRIVED,   status: on_track,  bottleneck: none,                 stale: none}
+XS1002: {stage: CARRIER_HANDOVER, status: on_track,  bottleneck: none,                 stale: none}
+XS1003: {stage: DELIVERED,        status: delivered, bottleneck: none,                 stale: none}
+XS1004: {stage: EXPORT_FILED,     status: on_track,  bottleneck: none,                 stale: none}
+XS1005: {stage: CARRIER_HANDOVER, status: on_track,  bottleneck: none,                 stale: none}
+# trap: slower than p50 but inside p90, must stay on_track and not be called stuck
+XS1006: {stage: FLIGHT_ARRIVED,   status: on_track,  bottleneck: none,                 stale: none, pace: slower_than_typical}
+# trap: quiet for 50 h, but regional carrier batches data daily -> data lag, not a problem
+XS1007: {stage: CARRIER_HANDOVER, status: on_track,  bottleneck: none,                 stale: feed_lag}
+XS1008: {stage: CARRIER_HANDOVER, status: on_track,  bottleneck: none,                 stale: none}
+XS1009: {stage: EXPORT_FILED,     status: at_risk,   bottleneck: node_backlog,         stale: no_movement}
+XS1010: {stage: EXPORT_FILED,     status: will_miss, bottleneck: node_backlog,         stale: no_movement}
+XS1011: {stage: EXPORT_FILED,     status: at_risk,   bottleneck: node_backlog,         stale: no_movement}
+# trap: same node, but has its own reported reason -> not part of the backlog
+XS1012: {stage: EXPORT_FILED,     status: at_risk,   bottleneck: export_query,         stale: none}
+XS1013: {stage: CARRIER_HANDOVER, status: late,      bottleneck: lastmile_no_scan,     stale: no_movement, escalate: true}
+XS1014: {stage: FLIGHT_DEPARTED,  status: at_risk,   bottleneck: missed_connection,    stale: none}
+XS1015: {stage: FLIGHT_ARRIVED,   status: will_miss, bottleneck: us_customs_hold_duty, stale: none, days_left: 8.0}
+XS1016: {stage: FLIGHT_ARRIVED,   status: late,      bottleneck: us_customs_hold_docs, stale: none, days_left: 4.6, escalate: true}
+# contradiction: broker receipt before departure is quarantined; we keep the lower stage
+XS1017: {stage: FLIGHT_DEPARTED,  status: unknown,   bottleneck: data_conflict,        stale: none, conflicts: [E1017-04]}
+XS1018: {stage: FLIGHT_DEPARTED,  status: on_track,  bottleneck: missing_data,         stale: none, gaps: [EXPORT_FILED, EXPORT_CLEARED]}
+XS1019: {stage: CARRIER_HANDOVER, status: unknown,   bottleneck: feed_outage,          stale: feed_outage, merged: 1}
+XS1020: {stage: CARRIER_HANDOVER, status: unknown,   bottleneck: possible_relabel,     stale: possible_relabel, candidate: "1Z999AA10000000099"}

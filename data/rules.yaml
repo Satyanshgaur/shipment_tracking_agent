@@ -1,0 +1,189 @@
+# Expected timings and policy for the India -> US D2C lane.
+# All hour values are invented for the prototype. Treat them as assumptions to replace
+# with fitted values from historical data (see README, "Lognormal ETA").
+
+# Fixed clock for the whole prototype, so diagnosis, agent and evals are reproducible.
+now: "2026-12-06T12:00:00Z"
+
+# Milestones in journey order. A leg is the time from one milestone to the next.
+# p50/p90: typical and slow-but-normal duration of the leg that STARTS at this milestone.
+# max_silence_hours: how long the parcel may sit at this milestone without any event
+#   before we call the data stale.
+# party: who holds the parcel while it sits at this milestone.
+# next_feed: which partner feed should report the next event.
+stages:
+  - code: PICKED_UP
+    label: "Picked up from seller in India"
+    party: xindus_ops
+    next_feed: in_customs_broker
+    p50_hours: 12
+    p90_hours: 24
+    max_silence_hours: 24
+  - code: EXPORT_FILED
+    label: "Export filing submitted to Indian customs"
+    party: in_customs_broker
+    next_feed: in_customs_broker
+    p50_hours: 24
+    p90_hours: 48
+    max_silence_hours: 48
+  - code: EXPORT_CLEARED
+    label: "Cleared Indian export customs"
+    party: airline
+    next_feed: airline
+    p50_hours: 24
+    p90_hours: 48
+    max_silence_hours: 48
+  - code: FLIGHT_DEPARTED
+    label: "Flight departed India"
+    party: airline
+    next_feed: airline
+    p50_hours: 20
+    p90_hours: 30
+    max_silence_hours: 30
+  - code: FLIGHT_ARRIVED
+    label: "Arrived in the US"
+    party: us_broker
+    next_feed: us_broker
+    p50_hours: 24
+    p90_hours: 48
+    max_silence_hours: 48
+  - code: IMPORT_CLEARED
+    label: "Cleared US customs"
+    party: us_broker
+    next_feed: carrier
+    p50_hours: 12
+    p90_hours: 24
+    max_silence_hours: 24
+  - code: CARRIER_HANDOVER
+    label: "Handed to US delivery carrier"
+    party: carrier
+    next_feed: carrier
+    p50_hours: 72
+    p90_hours: 120
+    max_silence_hours: 48   # carriers scan at least every 2 days in normal flow
+  - code: DELIVERED
+    label: "Delivered"
+    party: consumer
+    next_feed: null
+    p50_hours: 0
+    p90_hours: 0
+    max_silence_hours: null
+
+# Event codes that are not milestones. They attach to the milestone the parcel is at.
+# Scans (IN_TRANSIT, OUT_FOR_DELIVERY) prove movement inside the last-mile leg.
+# Exceptions stall the parcel until a later milestone arrives.
+scan_codes: [IN_TRANSIT, OUT_FOR_DELIVERY]
+milestone_aliases:
+  IMPORT_ARRIVED_AT_BROKER: FLIGHT_ARRIVED   # a US broker receipt scan implies arrival
+exceptions:
+  EXPORT_QUERY:
+    stage: EXPORT_FILED
+    kind: export_query
+  CONNECTION_MISSED:
+    stage: FLIGHT_DEPARTED
+    kind: missed_connection
+  IMPORT_HOLD:
+    stage: FLIGHT_ARRIVED
+    kind: us_customs_hold   # detail.reason: duty | docs
+# REBOOKED carries a partner-provided plan (detail.planned_departure). It is a plan, not a scan.
+plan_codes:
+  REBOOKED:
+    stage: FLIGHT_DEPARTED
+# Once a carrier reports OUT_FOR_DELIVERY, the slow-case remaining time shrinks to this.
+out_for_delivery_worst_hours: 24
+
+# Partner feeds. expected_lag_hours: normal delay between an event happening and it reaching us.
+# naive_tz: timezone to assume when the partner sends timestamps without an offset.
+feeds:
+  xindus_ops:        {name: "Xindus pickup ops",     expected_lag_hours: 1,  naive_tz: "Asia/Kolkata"}
+  in_customs_broker: {name: "Saral Customs Brokers", expected_lag_hours: 2,  naive_tz: "Asia/Kolkata"}
+  airline:           {name: "SkyBridge Cargo",       expected_lag_hours: 3,  naive_tz: "UTC"}
+  us_broker:         {name: "Harbor Clearance LLC",  expected_lag_hours: 4,  naive_tz: "America/New_York"}
+  ups:               {name: "UPS",                   expected_lag_hours: 2,  naive_tz: "UTC", carrier: true}
+  fedex:             {name: "FedEx",                 expected_lag_hours: 2,  naive_tz: "UTC", carrier: true}
+  usps:              {name: "USPS",                  expected_lag_hours: 12, naive_tz: "UTC", carrier: true}
+  coastline:         {name: "Coastline Courier",     expected_lag_hours: 24, naive_tz: "America/Los_Angeles", carrier: true}
+
+# Feed health. A poll that returns 200 with no events is not proof of freshness.
+feed_health:
+  silent_after_hours: 36        # feed returned no events for this long while it has active parcels
+  late_event_factor: 2          # an event is "late data" if its lag > factor * expected_lag_hours
+
+# Cross-shipment correlation (node backlog).
+correlation:
+  min_shipments: 3              # at least this many parcels overdue at the same stage + location
+  window_hours: 48              # and they went quiet within this window of each other
+  # 2 parcels => reported as a possible pattern only, never as a cause.
+
+# Dedupe: same code + location + occurred_at within this tolerance = one event.
+dedupe_tolerance_minutes: 30
+
+# US customs holds. ASSUMPTION: 15 days before the parcel is at risk of general-order /
+# disposal, based on the standard-freight GO period. Express and postal rules differ;
+# confirm per broker before using in production.
+holds:
+  disposal_after_days: 15
+  escalate_when_days_left_at_most: 5
+
+# What each party should do, per bottleneck kind. Filled by code ({placeholders} from the
+# diagnosis), never written by the LLM. null = no action for that party.
+actions:
+  none:
+    consumer: null
+    seller: null
+    partner: null
+  node_backlog:
+    consumer: "No action needed. We are following up with customs."
+    seller: "No action needed. Several parcels at {location} customs are delayed at the same time; we are following up with the broker."
+    partner: "Several AWBs filed at {location} have had no clearance update since {since}. Please confirm whether customs processing at {location} is delayed and share an expected resumption time."
+  export_query:
+    consumer: "No action needed from you. The seller has been asked for a document."
+    seller: "Indian customs raised a query: {detail}. Please upload it in the Xindus seller panel."
+    partner: "Please confirm once the seller's response to the query ({detail}) has been submitted to customs."
+  overdue:
+    consumer: "No action needed. We are following up with the partner holding your parcel."
+    seller: "No action needed. We are following up with {party_name}."
+    partner: "No update since {since} at {location} for {tracking_id}. Please share the current status."
+  lastmile_no_scan:
+    consumer: "No action needed. We have asked {party_name} to trace your parcel."
+    seller: "We have asked {party_name} to trace the parcel. If it is not found we will raise a claim."
+    partner: "Please open a trace for {tracking_id}. Last scan: {last_event} at {location} on {since}."
+  missed_connection:
+    consumer: "No action needed."
+    seller: "No action needed. The parcel missed its connection and was rebooked."
+    partner: "Please confirm the rebooked flight {detail} departed as planned."
+  us_customs_hold_duty:
+    consumer: "No action needed from you. The seller has been asked to pay the import duty."
+    seller: "US customs is holding the parcel for duty of {detail}. Please pay it in the Xindus seller panel. {days_left} days are left before the parcel is at risk of disposal."
+    partner: "Please confirm the duty amount ({detail}) and release the parcel once payment is posted."
+  us_customs_hold_docs:
+    consumer: "No action needed from you. The seller has been asked for a document."
+    seller: "US customs needs {detail}. Please upload it in the Xindus seller panel. {days_left} days are left before the parcel is at risk of disposal."
+    partner: "Please confirm what is still needed to release {tracking_id} ({detail})."
+  data_conflict:
+    consumer: null
+    seller: "No action needed. Our partner data disagrees and we are checking it."
+    partner: "Your scan {conflict_event} at {conflict_time} comes before the airline departure on {since}. Please verify the AWB linkage."
+  missing_data:
+    consumer: null
+    seller: null
+    partner: "We have no export filing or clearance records for {tracking_id}, yet the flight departed. Please send them."
+  feed_outage:
+    consumer: "No action needed."
+    seller: "No action needed. {party_name} has not sent tracking updates for any parcel since {feed_silent_since}."
+    partner: "Your tracking API has returned no events since {feed_silent_since} although parcels are active. Please check the feed."
+  possible_relabel:
+    consumer: "No action needed."
+    seller: "No action needed. We are checking with {party_name} whether the parcel was relabelled."
+    partner: "No scans for {tracking_id} since handover on {since}. Is {candidate} a replacement label for it? It has scans to the same ZIP code."
+
+# Plain-language wording for consumers.
+consumer_words:
+  PICKED_UP: "picked up from the seller"
+  EXPORT_FILED: "waiting for Indian customs clearance"
+  EXPORT_CLEARED: "cleared Indian customs and waiting for its flight"
+  FLIGHT_DEPARTED: "on its flight to the US"
+  FLIGHT_ARRIVED: "in the US, waiting for US customs"
+  IMPORT_CLEARED: "cleared US customs"
+  CARRIER_HANDOVER: "with the US delivery carrier"
+  DELIVERED: "delivered"

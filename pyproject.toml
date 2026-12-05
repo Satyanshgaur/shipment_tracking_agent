@@ -1,0 +1,21 @@
+[project]
+name = "xindus-wismo"
+version = "0.1.0"
+description = "Where's my shipment? agent prototype for cross-border D2C shipments"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.9",
+    "pyyaml>=6",
+    "httpx>=0.27",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.70"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

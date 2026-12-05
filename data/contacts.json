@@ -1,0 +1,297 @@
+{
+  "+15550101": {
+    "role": "consumer",
+    "name": "Emily Carter",
+    "shipment_refs": [
+      "XS1001"
+    ]
+  },
+  "+15550102": {
+    "role": "consumer",
+    "name": "Marcus Lee",
+    "shipment_refs": [
+      "XS1002"
+    ]
+  },
+  "+15550103": {
+    "role": "consumer",
+    "name": "Priya Nair",
+    "shipment_refs": [
+      "XS1003"
+    ]
+  },
+  "+15550104": {
+    "role": "consumer",
+    "name": "Daniel Ortiz",
+    "shipment_refs": [
+      "XS1004"
+    ]
+  },
+  "+15550105": {
+    "role": "consumer",
+    "name": "Sarah Kim",
+    "shipment_refs": [
+      "XS1005"
+    ]
+  },
+  "+15550106": {
+    "role": "consumer",
+    "name": "Kevin Brooks",
+    "shipment_refs": [
+      "XS1006"
+    ]
+  },
+  "+15550107": {
+    "role": "consumer",
+    "name": "Ana Gomez",
+    "shipment_refs": [
+      "XS1007"
+    ]
+  },
+  "+15550108": {
+    "role": "consumer",
+    "name": "Tom Walsh",
+    "shipment_refs": [
+      "XS1008"
+    ]
+  },
+  "+15550109": {
+    "role": "consumer",
+    "name": "Rachel Green",
+    "shipment_refs": [
+      "XS1009"
+    ]
+  },
+  "+15550110": {
+    "role": "consumer",
+    "name": "Omar Haddad",
+    "shipment_refs": [
+      "XS1010"
+    ]
+  },
+  "+15550111": {
+    "role": "consumer",
+    "name": "Lisa Chen",
+    "shipment_refs": [
+      "XS1011"
+    ]
+  },
+  "+15550112": {
+    "role": "consumer",
+    "name": "Jake Miller",
+    "shipment_refs": [
+      "XS1012"
+    ]
+  },
+  "+15550113": {
+    "role": "consumer",
+    "name": "Hannah Scott",
+    "shipment_refs": [
+      "XS1013"
+    ]
+  },
+  "+15550114": {
+    "role": "consumer",
+    "name": "Chris Evans",
+    "shipment_refs": [
+      "XS1014"
+    ]
+  },
+  "+15550115": {
+    "role": "consumer",
+    "name": "Maria Lopez",
+    "shipment_refs": [
+      "XS1015"
+    ]
+  },
+  "+15550116": {
+    "role": "consumer",
+    "name": "Ben Turner",
+    "shipment_refs": [
+      "XS1016"
+    ]
+  },
+  "+15550117": {
+    "role": "consumer",
+    "name": "Nina Patel",
+    "shipment_refs": [
+      "XS1017"
+    ]
+  },
+  "+15550118": {
+    "role": "consumer",
+    "name": "Paul Young",
+    "shipment_refs": [
+      "XS1018"
+    ]
+  },
+  "+15550119": {
+    "role": "consumer",
+    "name": "Grace Hall",
+    "shipment_refs": [
+      "XS1019"
+    ]
+  },
+  "+15550120": {
+    "role": "consumer",
+    "name": "Ryan Cooper",
+    "shipment_refs": [
+      "XS1020"
+    ]
+  },
+  "+919800000001": {
+    "role": "seller",
+    "name": "Jaipur Block Prints",
+    "seller_id": "S01",
+    "shipment_refs": [
+      "XS1001",
+      "XS1004",
+      "XS1008",
+      "XS1009",
+      "XS1012",
+      "XS1015"
+    ]
+  },
+  "+919800000002": {
+    "role": "seller",
+    "name": "Kerala Spice Co",
+    "seller_id": "S02",
+    "shipment_refs": [
+      "XS1002",
+      "XS1010",
+      "XS1013",
+      "XS1016",
+      "XS1017",
+      "XS1020"
+    ]
+  },
+  "+919800000003": {
+    "role": "seller",
+    "name": "Bengaluru Brass Works",
+    "seller_id": "S03",
+    "shipment_refs": [
+      "XS1003",
+      "XS1005",
+      "XS1006",
+      "XS1007",
+      "XS1011",
+      "XS1014",
+      "XS1018",
+      "XS1019"
+    ]
+  },
+  "+919900000001": {
+    "role": "partner",
+    "name": "Saral Customs Brokers",
+    "partner": "in_customs_broker",
+    "shipment_refs": [
+      "XS1001",
+      "XS1002",
+      "XS1003",
+      "XS1004",
+      "XS1005",
+      "XS1006",
+      "XS1007",
+      "XS1008",
+      "XS1009",
+      "XS1010",
+      "XS1011",
+      "XS1012",
+      "XS1013",
+      "XS1014",
+      "XS1015",
+      "XS1016",
+      "XS1017",
+      "XS1019",
+      "XS1020"
+    ]
+  },
+  "+919900000002": {
+    "role": "partner",
+    "name": "SkyBridge Cargo",
+    "partner": "airline",
+    "shipment_refs": [
+      "XS1001",
+      "XS1002",
+      "XS1003",
+      "XS1005",
+      "XS1006",
+      "XS1007",
+      "XS1008",
+      "XS1013",
+      "XS1014",
+      "XS1015",
+      "XS1016",
+      "XS1017",
+      "XS1018",
+      "XS1019",
+      "XS1020"
+    ]
+  },
+  "+12125550001": {
+    "role": "partner",
+    "name": "Harbor Clearance LLC",
+    "partner": "us_broker",
+    "shipment_refs": [
+      "XS1002",
+      "XS1003",
+      "XS1005",
+      "XS1007",
+      "XS1008",
+      "XS1013",
+      "XS1015",
+      "XS1016",
+      "XS1017",
+      "XS1019",
+      "XS1020"
+    ]
+  },
+  "+18005550001": {
+    "role": "partner",
+    "name": "UPS",
+    "partner": "ups",
+    "shipment_refs": [
+      "XS1001",
+      "XS1003",
+      "XS1004",
+      "XS1006",
+      "XS1008",
+      "XS1009",
+      "XS1011",
+      "XS1012",
+      "XS1015",
+      "XS1016",
+      "XS1017",
+      "XS1020"
+    ]
+  },
+  "+18005550002": {
+    "role": "partner",
+    "name": "FedEx",
+    "partner": "fedex",
+    "shipment_refs": [
+      "XS1002",
+      "XS1005",
+      "XS1010",
+      "XS1013",
+      "XS1014",
+      "XS1018"
+    ]
+  },
+  "+18005550003": {
+    "role": "partner",
+    "name": "USPS",
+    "partner": "usps",
+    "shipment_refs": [
+      "XS1019"
+    ]
+  },
+  "+18005550004": {
+    "role": "partner",
+    "name": "Coastline Courier",
+    "partner": "coastline",
+    "shipment_refs": [
+      "XS1007"
+    ]
+  }
+}

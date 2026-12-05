@@ -1,0 +1,236 @@
+"""Diagnosis -> the facts one audience is allowed to see, pre-formatted.
+
+The LLM sees only this. Times are already formatted in the reader's timezone so the model
+never does date arithmetic, and the verifier can check every date against this payload.
+"""
+
+import re
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from diagnosis import Diagnosis, Store
+
+AUDIENCE_TZ = {"seller": "Asia/Kolkata", "partner": "UTC"}
+
+# Internal names a consumer should not see.
+CONSUMER_HIDE = {
+    "Saral Customs Brokers": "our customs broker in India",
+    "SkyBridge Cargo": "the airline",
+    "Harbor Clearance LLC": "our US customs broker",
+    "Xindus pickup ops": "our pickup team",
+}
+
+AIRPORTS = {"DEL": "Delhi airport", "BOM": "Mumbai airport", "BLR": "Bengaluru airport",
+            "JFK": "New York JFK airport", "ORD": "Chicago O'Hare airport", "EWR": "Newark airport",
+            "SFO": "San Francisco airport", "LAX": "Los Angeles airport", "DFW": "Dallas airport",
+            "SEA": "Seattle airport", "FRA": "Frankfurt airport"}
+
+CONSUMER_CONFLICT = ("Our partners' tracking records disagree about whether your parcel has reached the US yet, "
+                     "so we cannot confirm that it has.")
+
+CONSUMER_PROBLEM = {
+    "node_backlog": "a delay at customs that is affecting several parcels",
+    "export_query": "Indian customs asked the seller for a document",
+    "overdue": "it is taking longer than usual at this step",
+    "lastmile_no_scan": "the delivery carrier has not scanned it recently",
+    "missed_connection": "it missed a connecting flight and was rebooked",
+    "us_customs_hold_duty": "US customs is holding it until import duty is paid",
+    "us_customs_hold_docs": "US customs is holding it until a document is provided",
+    "data_conflict": "our tracking records disagree",
+    "missing_data": "some tracking records are missing",
+    "feed_outage": "the delivery carrier has not sent us tracking updates",
+    "possible_relabel": "the delivery carrier may have put a new label on the parcel",
+}
+
+STATUS_TEXT = {
+    "on_track": "on track to arrive by the promised date",
+    "at_risk": "at risk of missing the promised date",
+    "will_miss": "likely to arrive after the promised date",
+    "late": "past the promised date and not delivered",
+    "delivered": "delivered",
+    "unknown": "we cannot tell from our data whether it will arrive by the promised date",
+}
+
+
+def tz_for(audience: str, d: Diagnosis) -> ZoneInfo:
+    return ZoneInfo(AUDIENCE_TZ.get(audience, d.consignee_tz))
+
+
+def fmt_time(dt: datetime | None, tz: ZoneInfo) -> str | None:
+    if dt is None:
+        return None
+    local = dt.astimezone(tz)
+    return f"{local:%a} {local.day} {local:%b}, {local:%H:%M} {local.tzname()}"
+
+
+def fmt_day(dt: datetime | None, tz: ZoneInfo) -> str | None:
+    if dt is None:
+        return None
+    local = dt.astimezone(tz)
+    return f"{local:%a} {local.day} {local:%b}"
+
+
+def to_local_text(text: str, tz: ZoneInfo, now: datetime) -> str:
+    """Rewrite 'Thu 03 Dec 09:00 UTC' / '03 Dec 09:00 UTC' inside diagnosis strings to the reader's tz."""
+    def repl(m):
+        dt = datetime.strptime(f"{m.group(2)} {m.group(3)} {now.year} {m.group(4)}", "%d %b %Y %H:%M")
+        dt = dt.replace(tzinfo=ZoneInfo("UTC"))
+        if dt > now + timedelta(days=200):
+            dt = dt.replace(year=now.year - 1)
+        return fmt_time(dt, tz)
+    return re.sub(r"(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun) )?(\d{2}) (\w{3}) (\d{2}:\d{2}) UTC", repl, text)
+
+
+def consumer_safe(text: str | None, store: Store) -> str | None:
+    if text is None:
+        return None
+    for name, generic in CONSUMER_HIDE.items():
+        text = text.replace(name, generic)
+    words = store.rules["consumer_words"]
+    text = re.sub(r"\b([A-Z]+(?:_[A-Z]+)+)\b", lambda m: words.get(m.group(1), m.group(1).lower().replace("_", " ")),
+                  text)
+    text = re.sub(r"\s*\((?:in_customs_broker|us_broker|airline|xindus_ops)\)", "", text)
+    return text
+
+
+def build(d: Diagnosis, store: Store, audience: str) -> dict:
+    tz = tz_for(audience, d)
+    place = (lambda c: AIRPORTS.get(c, c)) if audience == "consumer" else (lambda c: c)
+    words = store.rules["consumer_words"]
+    loc = lambda s: to_local_text(s, tz, d.now) if s else s
+    safe = (lambda s: consumer_safe(loc(s), store)) if audience == "consumer" else loc
+    cur = d.current_stage
+
+    ids = {"shipment_ref": d.ref, "carrier_tracking": d.ids["carrier"]}
+    if audience != "consumer":
+        ids["awb"] = d.ids["awb"]
+
+    where = None
+    if cur:
+        where = {
+            "stage": words[cur.code] if audience == "consumer" else cur.label,
+            "reached_this_stage_at": place(cur.location),
+            "reached_this_stage_on": fmt_time(cur.since, tz),
+            "evidence": cur.event_id,
+        }
+
+    # Where the parcel was LAST SEEN (latest event of any kind) is not the same as where the current
+    # stage started: a parcel that departed Mumbai and missed its connection is in Frankfurt.
+    last_seen = None
+    if d.timeline:
+        ls = d.timeline[-1]
+        what = (words.get(ls.stage, ls.code) if ls.kind == "milestone" else ls.code.replace("_", " ").lower()) \
+            if audience == "consumer" else ls.code
+        last_seen = {"what": what, "where": place(ls.location), "when": fmt_time(ls.occurred_at, tz),
+                     "evidence": ls.event_id}
+
+    bn = d.bottleneck
+    problem = None
+    if bn.kind != "none":
+        who = bn.party_name
+        if audience == "consumer":
+            who = CONSUMER_HIDE.get(who, who)
+        problem = {
+            "kind": CONSUMER_PROBLEM.get(bn.kind, bn.kind) if audience == "consumer" else bn.kind.replace("_", " "),
+            "held_by": who,
+            "location": place(bn.location),
+            "since": fmt_time(bn.since, tz),
+            "detail": CONSUMER_CONFLICT if audience == "consumer" and bn.kind == "data_conflict" else safe(bn.detail),
+            "evidence": bn.evidence,
+        }
+
+    estimate = None
+    if d.eta.likely and d.status != "delivered":
+        estimate = {
+            "typical": fmt_day(d.eta.likely, tz),
+            "slow_case": fmt_day(d.eta.worst, tz),
+            "basis": safe(d.eta.explanation) if audience != "consumer" else {
+                "schedule": "based on normal transit times from the last scan",
+                "if_released_now": "only if it starts moving again now",
+                "rebooked_plan": "based on the airline's rebooked flight plan, not yet confirmed",
+                "if_moving_normally": "only if it is moving normally, which we cannot confirm",
+            }[d.eta.basis],
+        }
+
+    hold = None
+    if d.hold:
+        reason = {"duty": "waiting for import duty to be paid", "docs": "waiting for a document"}[d.hold.kind] \
+            if audience == "consumer" else d.hold.kind
+        hold = {"reason": reason, "detail": d.hold.detail, "since": fmt_time(d.hold.since, tz)}
+        if audience != "consumer":
+            hold |= {"days_held": d.hold.days_held, "days_left_before_disposal_risk": d.hold.days_left}
+
+    recent = d.timeline[-8:]
+    timeline = [{
+        "id": t.event_id,
+        "what": words.get(t.stage, t.code) if audience == "consumer" and t.kind == "milestone"
+        else (t.code.replace("_", " ").lower() if audience == "consumer" else t.code),
+        "where": place(t.location),
+        "when": fmt_time(t.occurred_at, tz),
+    } for t in recent]
+
+    payload = {
+        "audience": audience,
+        "now": f"{fmt_day(d.now, tz)} {d.now.astimezone(tz).year}, {d.now.astimezone(tz):%H:%M %Z}",
+        "ids": ids,
+        "delivery_city": d.consignee_city,
+        "carrier": d.carrier_name,
+        "promised_delivery_date": fmt_day(d.deadline, ZoneInfo(d.consignee_tz)),
+        "status": d.status.replace("_", " "),
+        "status_meaning": STATUS_TEXT[d.status],
+        "where_it_is": where,
+        "last_seen": last_seen,
+        "estimate": estimate,
+        "problem": problem,
+        "hold": hold,
+        "data_freshness": safe(d.stale.explanation) if d.stale.is_stale else "up to date",
+        "days_since_last_update": round(d.stale.silence_hours / 24) if d.stale.silence_hours else 0,
+        "unknowns": [CONSUMER_CONFLICT if audience == "consumer" and u.startswith("Partner data disagrees")
+                     else safe(u) for u in d.unknowns],
+        "action_for_reader": safe(d.actions.get(audience)),
+        "escalated_to_human_team": d.escalate_to_human,
+        "timeline": timeline,
+    }
+    if audience != "consumer":
+        payload["pace"] = d.pace.replace("_", " ")
+        payload["feed_alerts"] = [loc(a.explanation) for a in d.feed_alerts]
+        payload["conflicts"] = [{"id": c.event_id, "reason": loc(c.reason)} for c in d.conflicts]
+    if audience == "partner":
+        payload["escalation_reasons"] = d.escalation_reasons
+    return payload
+
+
+def resolves(ref: str, payload: dict) -> bool:
+    """A dotted path into the payload ('where_it_is.location', 'timeline.E1006-05', 'ids.awb')."""
+    node = payload
+    for part in re.sub(r"\[(\d+)\]", r".\1", ref).split("."):
+        if isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+            continue
+        if isinstance(node, dict) and node.get(part) not in (None, [], {}, ""):
+            node = node[part]
+        elif isinstance(node, list) and any(isinstance(x, dict) and x.get("id") == part for x in node):
+            node = next(x for x in node if isinstance(x, dict) and x.get("id") == part)
+        else:
+            return False
+    return True
+
+
+def evidence_ok(ref: str, payload: dict) -> bool:
+    if ref in evidence_keys(payload) or resolves(ref, payload) or ref in payload:
+        return True
+    # a nested key used on its own, e.g. "shipment_ref" or "days_left_before_disposal_risk"
+    return any(isinstance(v, dict) and v.get(ref) not in (None, "") for v in payload.values())
+
+
+def evidence_keys(payload: dict) -> set[str]:
+    """What a claim may cite: event ids shown in the payload, or a top-level payload field."""
+    keys = {k for k, v in payload.items() if v not in (None, [], {})}
+    keys |= {t["id"] for t in payload["timeline"]}
+    for k in ("where_it_is", "last_seen"):
+        if payload.get(k):
+            keys.add(payload[k]["evidence"])
+    if payload.get("problem"):
+        keys |= set(payload["problem"]["evidence"])
+    keys |= {c["id"] for c in payload.get("conflicts", [])}
+    return keys

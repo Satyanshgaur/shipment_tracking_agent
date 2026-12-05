@@ -1,0 +1,34 @@
+{
+  "xindus_ops": {
+    "last_poll_ok_at": "2026-12-06T11:48:00Z",
+    "last_nonempty_at": "2026-12-06T10:00:00Z"
+  },
+  "in_customs_broker": {
+    "last_poll_ok_at": "2026-12-06T11:42:00Z",
+    "last_nonempty_at": "2026-12-06T06:00:00Z"
+  },
+  "airline": {
+    "last_poll_ok_at": "2026-12-06T11:30:00Z",
+    "last_nonempty_at": "2026-12-06T09:00:00Z"
+  },
+  "us_broker": {
+    "last_poll_ok_at": "2026-12-06T11:36:00Z",
+    "last_nonempty_at": "2026-12-06T07:00:00Z"
+  },
+  "ups": {
+    "last_poll_ok_at": "2026-12-06T11:48:00Z",
+    "last_nonempty_at": "2026-12-06T11:00:00Z"
+  },
+  "fedex": {
+    "last_poll_ok_at": "2026-12-06T11:48:00Z",
+    "last_nonempty_at": "2026-12-06T10:00:00Z"
+  },
+  "usps": {
+    "last_poll_ok_at": "2026-12-06T11:30:00Z",
+    "last_nonempty_at": "2026-12-03T09:00:00Z"
+  },
+  "coastline": {
+    "last_poll_ok_at": "2026-12-06T11:00:00Z",
+    "last_nonempty_at": "2026-12-05T13:00:00Z"
+  }
+}

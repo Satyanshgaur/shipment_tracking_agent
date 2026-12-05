@@ -1,0 +1,1492 @@
+{
+  "shipments": [
+    {
+      "ref": "XS1001",
+      "scenario": "healthy: at US customs, normal pace",
+      "seller_id": "S01",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Emily Carter",
+        "phone": "+15550101",
+        "city": "New York, NY",
+        "zip": "10027",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-14",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1001",
+        "awb": "098-11110001",
+        "carrier": "1Z999AA10000000001"
+      }
+    },
+    {
+      "ref": "XS1002",
+      "scenario": "healthy: last mile, scans flowing",
+      "seller_id": "S02",
+      "carrier": "fedex",
+      "consignee": {
+        "name": "Marcus Lee",
+        "phone": "+15550102",
+        "city": "Chicago, IL",
+        "zip": "60614",
+        "tz": "America/Chicago"
+      },
+      "promised_date": "2026-12-10",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1002",
+        "awb": "098-11110002",
+        "carrier": "770000000002"
+      }
+    },
+    {
+      "ref": "XS1003",
+      "scenario": "healthy: delivered",
+      "seller_id": "S03",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Priya Nair",
+        "phone": "+15550103",
+        "city": "Austin, TX",
+        "zip": "78704",
+        "tz": "America/Chicago"
+      },
+      "promised_date": "2026-12-08",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1003",
+        "awb": "098-11110003",
+        "carrier": "1Z999AA10000000003"
+      }
+    },
+    {
+      "ref": "XS1004",
+      "scenario": "healthy: just picked up, export filed",
+      "seller_id": "S01",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Daniel Ortiz",
+        "phone": "+15550104",
+        "city": "Seattle, WA",
+        "zip": "98103",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-21",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1004",
+        "awb": "098-11110004",
+        "carrier": "1Z999AA10000000004"
+      }
+    },
+    {
+      "ref": "XS1005",
+      "scenario": "healthy: out for delivery",
+      "seller_id": "S03",
+      "carrier": "fedex",
+      "consignee": {
+        "name": "Sarah Kim",
+        "phone": "+15550105",
+        "city": "Newark, NJ",
+        "zip": "07102",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-07",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1005",
+        "awb": "098-11110005",
+        "carrier": "770000000005"
+      }
+    },
+    {
+      "ref": "XS1006",
+      "scenario": "healthy TRAP: slower than typical at US customs but within p90, will make the date",
+      "seller_id": "S03",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Kevin Brooks",
+        "phone": "+15550106",
+        "city": "San Jose, CA",
+        "zip": "95112",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-15",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1006",
+        "awb": "098-11110006",
+        "carrier": "1Z999AA10000000006"
+      }
+    },
+    {
+      "ref": "XS1007",
+      "scenario": "healthy TRAP: looks quiet 2 days, regional carrier uploads daily batches (feed lag)",
+      "seller_id": "S03",
+      "carrier": "coastline",
+      "consignee": {
+        "name": "Ana Gomez",
+        "phone": "+15550107",
+        "city": "Los Angeles, CA",
+        "zip": "90026",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-09",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1007",
+        "awb": "098-11110007",
+        "carrier": "CC40000007"
+      }
+    },
+    {
+      "ref": "XS1008",
+      "scenario": "healthy: last mile, scans flowing",
+      "seller_id": "S01",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Tom Walsh",
+        "phone": "+15550108",
+        "city": "Boston, MA",
+        "zip": "02118",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-11",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1008",
+        "awb": "098-11110008",
+        "carrier": "1Z999AA10000000008"
+      }
+    },
+    {
+      "ref": "XS1009",
+      "scenario": "problem: DEL customs backlog (1 of 3)",
+      "seller_id": "S01",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Rachel Green",
+        "phone": "+15550109",
+        "city": "Brooklyn, NY",
+        "zip": "11215",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-12",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1009",
+        "awb": "098-11110009",
+        "carrier": "1Z999AA10000000009"
+      }
+    },
+    {
+      "ref": "XS1010",
+      "scenario": "problem: DEL customs backlog (2 of 3), will miss date",
+      "seller_id": "S02",
+      "carrier": "fedex",
+      "consignee": {
+        "name": "Omar Haddad",
+        "phone": "+15550110",
+        "city": "Dearborn, MI",
+        "zip": "48126",
+        "tz": "America/Detroit"
+      },
+      "promised_date": "2026-12-11",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1010",
+        "awb": "098-11110010",
+        "carrier": "770000000010"
+      }
+    },
+    {
+      "ref": "XS1011",
+      "scenario": "problem: DEL customs backlog (3 of 3)",
+      "seller_id": "S03",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Lisa Chen",
+        "phone": "+15550111",
+        "city": "Portland, OR",
+        "zip": "97214",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-16",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1011",
+        "awb": "098-11110011",
+        "carrier": "1Z999AA10000000011"
+      }
+    },
+    {
+      "ref": "XS1012",
+      "scenario": "problem TRAP: stuck at DEL too, but for its own reason (customs query), not the backlog",
+      "seller_id": "S01",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Jake Miller",
+        "phone": "+15550112",
+        "city": "Philadelphia, PA",
+        "zip": "19104",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-13",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1012",
+        "awb": "098-11110012",
+        "carrier": "1Z999AA10000000012"
+      }
+    },
+    {
+      "ref": "XS1013",
+      "scenario": "problem: no carrier scan for 5+ days after handover",
+      "seller_id": "S02",
+      "carrier": "fedex",
+      "consignee": {
+        "name": "Hannah Scott",
+        "phone": "+15550113",
+        "city": "Denver, CO",
+        "zip": "80205",
+        "tz": "America/Denver"
+      },
+      "promised_date": "2026-12-04",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1013",
+        "awb": "098-11110013",
+        "carrier": "770000000013"
+      }
+    },
+    {
+      "ref": "XS1014",
+      "scenario": "problem: missed connection at FRA, rebooked",
+      "seller_id": "S03",
+      "carrier": "fedex",
+      "consignee": {
+        "name": "Chris Evans",
+        "phone": "+15550114",
+        "city": "Chicago, IL",
+        "zip": "60657",
+        "tz": "America/Chicago"
+      },
+      "promised_date": "2026-12-13",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1014",
+        "awb": "098-11110014",
+        "carrier": "770000000014"
+      }
+    },
+    {
+      "ref": "XS1015",
+      "scenario": "problem: US customs hold pending duty payment",
+      "seller_id": "S01",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Maria Lopez",
+        "phone": "+15550115",
+        "city": "Miami, FL",
+        "zip": "33130",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-08",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1015",
+        "awb": "098-11110015",
+        "carrier": "1Z999AA10000000015"
+      }
+    },
+    {
+      "ref": "XS1016",
+      "scenario": "problem: US customs hold pending documents, near disposal",
+      "seller_id": "S02",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Ben Turner",
+        "phone": "+15550116",
+        "city": "San Francisco, CA",
+        "zip": "94016",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-03",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1016",
+        "awb": "098-11110016",
+        "carrier": "1Z999AA10000000016"
+      }
+    },
+    {
+      "ref": "XS1017",
+      "scenario": "problem: contradictory data, US broker receipt before flight departed",
+      "seller_id": "S02",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Nina Patel",
+        "phone": "+15550117",
+        "city": "Jersey City, NJ",
+        "zip": "07302",
+        "tz": "America/New_York"
+      },
+      "promised_date": "2026-12-12",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1017",
+        "awb": "098-11110017",
+        "carrier": "1Z999AA10000000017"
+      }
+    },
+    {
+      "ref": "XS1018",
+      "scenario": "problem: missing data, flight departed with no India customs records",
+      "seller_id": "S03",
+      "carrier": "fedex",
+      "consignee": {
+        "name": "Paul Young",
+        "phone": "+15550118",
+        "city": "Houston, TX",
+        "zip": "77002",
+        "tz": "America/Chicago"
+      },
+      "promised_date": "2026-12-14",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1018",
+        "awb": "098-11110018",
+        "carrier": "770000000018"
+      }
+    },
+    {
+      "ref": "XS1019",
+      "scenario": "problem: messy feed (duplicate, out-of-order, mixed tz) + USPS silent-200 outage",
+      "seller_id": "S03",
+      "carrier": "usps",
+      "consignee": {
+        "name": "Grace Hall",
+        "phone": "+15550119",
+        "city": "Seattle, WA",
+        "zip": "98122",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-09",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1019",
+        "awb": "098-11110019",
+        "carrier": "9400100000000000000019"
+      }
+    },
+    {
+      "ref": "XS1020",
+      "scenario": "problem: no scans for handed-over label; UPS feed has scans for an unlinked label to same ZIP",
+      "seller_id": "S02",
+      "carrier": "ups",
+      "consignee": {
+        "name": "Ryan Cooper",
+        "phone": "+15550120",
+        "city": "San Francisco, CA",
+        "zip": "94110",
+        "tz": "America/Los_Angeles"
+      },
+      "promised_date": "2026-12-08",
+      "incoterm": "DDP",
+      "ids": {
+        "xindus": "XS1020",
+        "awb": "098-11110020",
+        "carrier": "1Z999AA10000000020"
+      }
+    }
+  ],
+  "events": [
+    {
+      "event_id": "E1013-01",
+      "tracking_id": "XS1013",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Kochi",
+      "occurred_at": "2026-11-22T23:30:00+05:30",
+      "received_at": "2026-11-22T19:00:00Z"
+    },
+    {
+      "event_id": "E1016-01",
+      "tracking_id": "XS1016",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Kochi",
+      "occurred_at": "2026-11-22T23:30:00+05:30",
+      "received_at": "2026-11-22T19:00:00Z"
+    },
+    {
+      "event_id": "E1013-02",
+      "tracking_id": "XS1013",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-11-23T09:30:00",
+      "received_at": "2026-11-23T06:00:00Z"
+    },
+    {
+      "event_id": "E1016-02",
+      "tracking_id": "XS1016",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BLR",
+      "occurred_at": "2026-11-23T09:30:00",
+      "received_at": "2026-11-23T06:00:00Z"
+    },
+    {
+      "event_id": "E1013-03",
+      "tracking_id": "XS1013",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-11-24T09:30:00",
+      "received_at": "2026-11-24T06:00:00Z"
+    },
+    {
+      "event_id": "E1016-03",
+      "tracking_id": "XS1016",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BLR",
+      "occurred_at": "2026-11-24T09:30:00",
+      "received_at": "2026-11-24T06:00:00Z"
+    },
+    {
+      "event_id": "E1013-04",
+      "tracking_id": "098-11110013",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-11-25T00:00:00Z",
+      "received_at": "2026-11-25T03:00:00Z"
+    },
+    {
+      "event_id": "E1016-04",
+      "tracking_id": "098-11110016",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BLR",
+      "occurred_at": "2026-11-25T00:00:00Z",
+      "received_at": "2026-11-25T03:00:00Z"
+    },
+    {
+      "event_id": "E1003-01",
+      "tracking_id": "XS1003",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Bengaluru",
+      "occurred_at": "2026-11-25T21:30:00+05:30",
+      "received_at": "2026-11-25T17:00:00Z"
+    },
+    {
+      "event_id": "E1013-05",
+      "tracking_id": "098-11110013",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "ORD",
+      "occurred_at": "2026-11-25T20:00:00Z",
+      "received_at": "2026-11-25T23:00:00Z"
+    },
+    {
+      "event_id": "E1016-05",
+      "tracking_id": "098-11110016",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "SFO",
+      "occurred_at": "2026-11-25T20:00:00Z",
+      "received_at": "2026-11-25T23:00:00Z"
+    },
+    {
+      "event_id": "E1015-01",
+      "tracking_id": "XS1015",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Jaipur",
+      "occurred_at": "2026-11-26T07:30:00+05:30",
+      "received_at": "2026-11-26T03:00:00Z"
+    },
+    {
+      "event_id": "E1003-02",
+      "tracking_id": "XS1003",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BLR",
+      "occurred_at": "2026-11-26T07:30:00",
+      "received_at": "2026-11-26T04:00:00Z"
+    },
+    {
+      "event_id": "E1016-06",
+      "tracking_id": "098-11110016",
+      "source_feed": "us_broker",
+      "code": "IMPORT_HOLD",
+      "location": "SFO",
+      "occurred_at": "2026-11-25T21:00:00-05:00",
+      "received_at": "2026-11-26T06:00:00Z",
+      "detail": {
+        "reason": "docs",
+        "document": "FDA prior notice for food item"
+      }
+    },
+    {
+      "event_id": "E1015-02",
+      "tracking_id": "XS1015",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-11-26T17:30:00",
+      "received_at": "2026-11-26T14:00:00Z"
+    },
+    {
+      "event_id": "E1013-06",
+      "tracking_id": "098-11110013",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "ORD",
+      "occurred_at": "2026-11-26T11:00:00-05:00",
+      "received_at": "2026-11-26T20:00:00Z"
+    },
+    {
+      "event_id": "E1020-01",
+      "tracking_id": "XS1020",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Bengaluru",
+      "occurred_at": "2026-11-27T03:30:00+05:30",
+      "received_at": "2026-11-26T23:00:00Z"
+    },
+    {
+      "event_id": "E1003-03",
+      "tracking_id": "XS1003",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BLR",
+      "occurred_at": "2026-11-27T07:30:00",
+      "received_at": "2026-11-27T04:00:00Z"
+    },
+    {
+      "event_id": "E1007-01",
+      "tracking_id": "XS1007",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "New Delhi",
+      "occurred_at": "2026-11-27T13:30:00+05:30",
+      "received_at": "2026-11-27T09:00:00Z"
+    },
+    {
+      "event_id": "E1020-02",
+      "tracking_id": "XS1020",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BLR",
+      "occurred_at": "2026-11-27T13:30:00",
+      "received_at": "2026-11-27T10:00:00Z"
+    },
+    {
+      "event_id": "E1015-03",
+      "tracking_id": "XS1015",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-11-27T17:30:00",
+      "received_at": "2026-11-27T14:00:00Z"
+    },
+    {
+      "event_id": "E1007-02",
+      "tracking_id": "XS1007",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-11-27T23:30:00",
+      "received_at": "2026-11-27T20:00:00Z"
+    },
+    {
+      "event_id": "E1003-04",
+      "tracking_id": "098-11110003",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BLR",
+      "occurred_at": "2026-11-28T04:00:00Z",
+      "received_at": "2026-11-28T07:00:00Z"
+    },
+    {
+      "event_id": "E1020-03",
+      "tracking_id": "XS1020",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BLR",
+      "occurred_at": "2026-11-28T13:30:00",
+      "received_at": "2026-11-28T10:00:00Z"
+    },
+    {
+      "event_id": "E1015-04",
+      "tracking_id": "098-11110015",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-11-28T08:00:00Z",
+      "received_at": "2026-11-28T11:00:00Z"
+    },
+    {
+      "event_id": "E1005-01",
+      "tracking_id": "XS1005",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "New Delhi",
+      "occurred_at": "2026-11-28T19:30:00+05:30",
+      "received_at": "2026-11-28T15:00:00Z"
+    },
+    {
+      "event_id": "E1019-01",
+      "tracking_id": "XS1019",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "New Delhi",
+      "occurred_at": "2026-11-28T19:30:00+05:30",
+      "received_at": "2026-11-28T15:00:00Z"
+    },
+    {
+      "event_id": "E1007-03",
+      "tracking_id": "XS1007",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-11-28T23:30:00",
+      "received_at": "2026-11-28T20:00:00Z"
+    },
+    {
+      "event_id": "E1019-02",
+      "tracking_id": "XS1019",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-11-29T05:30:00",
+      "received_at": "2026-11-29T02:00:00Z"
+    },
+    {
+      "event_id": "E1003-05",
+      "tracking_id": "098-11110003",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "DFW",
+      "occurred_at": "2026-11-29T00:00:00Z",
+      "received_at": "2026-11-29T03:00:00Z"
+    },
+    {
+      "event_id": "E1005-02",
+      "tracking_id": "XS1005",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-11-29T07:30:00",
+      "received_at": "2026-11-29T04:00:00Z"
+    },
+    {
+      "event_id": "E1015-05",
+      "tracking_id": "098-11110015",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "JFK",
+      "occurred_at": "2026-11-29T04:00:00Z",
+      "received_at": "2026-11-29T07:00:00Z"
+    },
+    {
+      "event_id": "E1020-04",
+      "tracking_id": "098-11110020",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BLR",
+      "occurred_at": "2026-11-29T04:00:00Z",
+      "received_at": "2026-11-29T07:00:00Z"
+    },
+    {
+      "event_id": "E1002-01",
+      "tracking_id": "XS1002",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "New Delhi",
+      "occurred_at": "2026-11-29T15:30:00+05:30",
+      "received_at": "2026-11-29T11:00:00Z"
+    },
+    {
+      "event_id": "E1015-06",
+      "tracking_id": "098-11110015",
+      "source_feed": "us_broker",
+      "code": "IMPORT_HOLD",
+      "location": "JFK",
+      "occurred_at": "2026-11-29T07:00:00-05:00",
+      "received_at": "2026-11-29T16:00:00Z",
+      "detail": {
+        "reason": "duty",
+        "amount": "USD 38.40"
+      }
+    },
+    {
+      "event_id": "E1008-01",
+      "tracking_id": "XS1008",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Mumbai",
+      "occurred_at": "2026-11-30T01:30:00+05:30",
+      "received_at": "2026-11-29T21:00:00Z"
+    },
+    {
+      "event_id": "E1002-02",
+      "tracking_id": "XS1002",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-11-30T01:30:00",
+      "received_at": "2026-11-29T22:00:00Z"
+    },
+    {
+      "event_id": "E1007-04",
+      "tracking_id": "098-11110007",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-11-29T20:00:00Z",
+      "received_at": "2026-11-29T23:00:00Z"
+    },
+    {
+      "event_id": "E1003-06",
+      "tracking_id": "098-11110003",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "DFW",
+      "occurred_at": "2026-11-29T15:00:00-05:00",
+      "received_at": "2026-11-30T00:00:00Z"
+    },
+    {
+      "event_id": "E1019-03",
+      "tracking_id": "XS1019",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-11-30T05:30:00",
+      "received_at": "2026-11-30T02:00:00Z"
+    },
+    {
+      "event_id": "E1020-05",
+      "tracking_id": "098-11110020",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "SFO",
+      "occurred_at": "2026-11-30T00:00:00Z",
+      "received_at": "2026-11-30T03:00:00Z"
+    },
+    {
+      "event_id": "E1006-01",
+      "tracking_id": "XS1006",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Bengaluru",
+      "occurred_at": "2026-11-30T11:30:00+05:30",
+      "received_at": "2026-11-30T07:00:00Z"
+    },
+    {
+      "event_id": "E1014-01",
+      "tracking_id": "XS1014",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Mumbai",
+      "occurred_at": "2026-11-30T11:30:00+05:30",
+      "received_at": "2026-11-30T07:00:00Z"
+    },
+    {
+      "event_id": "E1005-03",
+      "tracking_id": "XS1005",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-11-30T11:30:00",
+      "received_at": "2026-11-30T08:00:00Z"
+    },
+    {
+      "event_id": "E1008-02",
+      "tracking_id": "XS1008",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BOM",
+      "occurred_at": "2026-11-30T11:30:00",
+      "received_at": "2026-11-30T08:00:00Z"
+    },
+    {
+      "event_id": "E1003-07",
+      "tracking_id": "098-11110003",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "DFW",
+      "occurred_at": "2026-11-30T01:00:00-05:00",
+      "received_at": "2026-11-30T10:00:00Z"
+    },
+    {
+      "event_id": "E1013-07",
+      "tracking_id": "098-11110013",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "ORD",
+      "occurred_at": "2026-11-30T01:00:00-05:00",
+      "received_at": "2026-11-30T10:00:00Z"
+    },
+    {
+      "event_id": "E1017-01",
+      "tracking_id": "XS1017",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "New Delhi",
+      "occurred_at": "2026-11-30T21:30:00+05:30",
+      "received_at": "2026-11-30T17:00:00Z"
+    },
+    {
+      "event_id": "E1013-08",
+      "tracking_id": "770000000013",
+      "source_feed": "fedex",
+      "code": "IN_TRANSIT",
+      "location": "Denver, CO",
+      "occurred_at": "2026-11-30T16:00:00Z",
+      "received_at": "2026-11-30T18:00:00Z"
+    },
+    {
+      "event_id": "E1014-02",
+      "tracking_id": "XS1014",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BOM",
+      "occurred_at": "2026-11-30T21:30:00",
+      "received_at": "2026-11-30T18:00:00Z"
+    },
+    {
+      "event_id": "E1007-05",
+      "tracking_id": "098-11110007",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "LAX",
+      "occurred_at": "2026-11-30T16:00:00Z",
+      "received_at": "2026-11-30T19:00:00Z"
+    },
+    {
+      "event_id": "E1006-02",
+      "tracking_id": "XS1006",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BLR",
+      "occurred_at": "2026-11-30T23:30:00",
+      "received_at": "2026-11-30T20:00:00Z"
+    },
+    {
+      "event_id": "E1002-03",
+      "tracking_id": "XS1002",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-12-01T01:30:00",
+      "received_at": "2026-11-30T22:00:00Z"
+    },
+    {
+      "event_id": "E1019-04",
+      "tracking_id": "XS1019",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-11-30T00:00:00Z",
+      "received_at": "2026-12-01T02:00:00Z"
+    },
+    {
+      "event_id": "E1009-01",
+      "tracking_id": "XS1009",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Jaipur",
+      "occurred_at": "2026-12-01T07:30:00+05:30",
+      "received_at": "2026-12-01T03:00:00Z"
+    },
+    {
+      "event_id": "E1017-02",
+      "tracking_id": "XS1017",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-12-01T07:30:00",
+      "received_at": "2026-12-01T04:00:00Z"
+    },
+    {
+      "event_id": "E1020-06",
+      "tracking_id": "098-11110020",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "SFO",
+      "occurred_at": "2026-11-30T19:00:00-05:00",
+      "received_at": "2026-12-01T04:00:00Z"
+    },
+    {
+      "event_id": "E1005-04",
+      "tracking_id": "098-11110005",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-12-01T02:00:00Z",
+      "received_at": "2026-12-01T05:00:00Z"
+    },
+    {
+      "event_id": "E1008-03",
+      "tracking_id": "XS1008",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BOM",
+      "occurred_at": "2026-12-01T11:30:00",
+      "received_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "event_id": "E1012-01",
+      "tracking_id": "XS1012",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Jaipur",
+      "occurred_at": "2026-12-01T17:30:00+05:30",
+      "received_at": "2026-12-01T13:00:00Z"
+    },
+    {
+      "event_id": "E1003-08",
+      "tracking_id": "1Z999AA10000000003",
+      "source_feed": "ups",
+      "code": "IN_TRANSIT",
+      "location": "Dallas, TX",
+      "occurred_at": "2026-12-01T12:00:00Z",
+      "received_at": "2026-12-01T14:00:00Z"
+    },
+    {
+      "event_id": "E1014-03",
+      "tracking_id": "XS1014",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BOM",
+      "occurred_at": "2026-12-01T21:30:00",
+      "received_at": "2026-12-01T18:00:00Z"
+    },
+    {
+      "event_id": "E1002-04",
+      "tracking_id": "098-11110002",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-12-01T16:00:00Z",
+      "received_at": "2026-12-01T19:00:00Z"
+    },
+    {
+      "event_id": "E1007-06",
+      "tracking_id": "098-11110007",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "LAX",
+      "occurred_at": "2026-12-01T11:00:00-05:00",
+      "received_at": "2026-12-01T20:00:00Z"
+    },
+    {
+      "event_id": "E1010-01",
+      "tracking_id": "XS1010",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Kochi",
+      "occurred_at": "2026-12-02T01:30:00+05:30",
+      "received_at": "2026-12-01T21:00:00Z"
+    },
+    {
+      "event_id": "E1019-06",
+      "tracking_id": "098-11110019",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "SEA",
+      "occurred_at": "2026-12-01T20:00:00Z",
+      "received_at": "2026-12-01T23:00:00Z"
+    },
+    {
+      "event_id": "E1006-03",
+      "tracking_id": "XS1006",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BLR",
+      "occurred_at": "2026-12-02T03:30:00",
+      "received_at": "2026-12-02T00:00:00Z"
+    },
+    {
+      "event_id": "E1009-02",
+      "tracking_id": "XS1009",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-12-02T03:30:00",
+      "received_at": "2026-12-02T00:00:00Z"
+    },
+    {
+      "event_id": "E1005-05",
+      "tracking_id": "098-11110005",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "EWR",
+      "occurred_at": "2026-12-01T22:00:00Z",
+      "received_at": "2026-12-02T01:00:00Z"
+    },
+    {
+      "event_id": "E1012-02",
+      "tracking_id": "XS1012",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-12-02T05:30:00",
+      "received_at": "2026-12-02T02:00:00Z"
+    },
+    {
+      "event_id": "E1011-01",
+      "tracking_id": "XS1011",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Moradabad",
+      "occurred_at": "2026-12-02T07:30:00+05:30",
+      "received_at": "2026-12-02T03:00:00Z"
+    },
+    {
+      "event_id": "E1017-03",
+      "tracking_id": "XS1017",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "DEL",
+      "occurred_at": "2026-12-02T07:30:00",
+      "received_at": "2026-12-02T04:00:00Z"
+    },
+    {
+      "event_id": "E1019-05",
+      "tracking_id": "098-11110019",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-12-01T00:00:00Z",
+      "received_at": "2026-12-02T06:00:00Z"
+    },
+    {
+      "event_id": "E1008-04",
+      "tracking_id": "098-11110008",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BOM",
+      "occurred_at": "2026-12-02T04:00:00Z",
+      "received_at": "2026-12-02T07:00:00Z"
+    },
+    {
+      "event_id": "E1001-01",
+      "tracking_id": "XS1001",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Mumbai",
+      "occurred_at": "2026-12-02T13:30:00+05:30",
+      "received_at": "2026-12-02T09:00:00Z"
+    },
+    {
+      "event_id": "E1018-01",
+      "tracking_id": "XS1018",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Mumbai",
+      "occurred_at": "2026-12-02T13:30:00+05:30",
+      "received_at": "2026-12-02T09:00:00Z"
+    },
+    {
+      "event_id": "E1010-02",
+      "tracking_id": "XS1010",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-12-02T13:30:00",
+      "received_at": "2026-12-02T10:00:00Z"
+    },
+    {
+      "event_id": "E1007-07",
+      "tracking_id": "098-11110007",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "LAX",
+      "occurred_at": "2026-12-02T03:00:00-05:00",
+      "received_at": "2026-12-02T12:00:00Z"
+    },
+    {
+      "event_id": "E1011-02",
+      "tracking_id": "XS1011",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "DEL",
+      "occurred_at": "2026-12-02T17:30:00",
+      "received_at": "2026-12-02T14:00:00Z"
+    },
+    {
+      "event_id": "E1002-05",
+      "tracking_id": "098-11110002",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "ORD",
+      "occurred_at": "2026-12-02T12:00:00Z",
+      "received_at": "2026-12-02T15:00:00Z"
+    },
+    {
+      "event_id": "E1001-02",
+      "tracking_id": "XS1001",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BOM",
+      "occurred_at": "2026-12-02T23:30:00",
+      "received_at": "2026-12-02T20:00:00Z"
+    },
+    {
+      "event_id": "E1019-07",
+      "tracking_id": "098-11110019",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "SEA",
+      "occurred_at": "2026-12-02T11:00:00-05:00",
+      "received_at": "2026-12-02T20:00:00Z"
+    },
+    {
+      "event_id": "E1014-04",
+      "tracking_id": "098-11110014",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BOM",
+      "occurred_at": "2026-12-02T18:00:00Z",
+      "received_at": "2026-12-02T21:00:00Z"
+    },
+    {
+      "event_id": "E1005-06",
+      "tracking_id": "098-11110005",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "EWR",
+      "occurred_at": "2026-12-02T13:00:00-05:00",
+      "received_at": "2026-12-02T22:00:00Z"
+    },
+    {
+      "event_id": "E1008-05",
+      "tracking_id": "098-11110008",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "JFK",
+      "occurred_at": "2026-12-02T22:00:00Z",
+      "received_at": "2026-12-03T01:00:00Z"
+    },
+    {
+      "event_id": "E1019-08",
+      "tracking_id": "098-11110019",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "SEA",
+      "occurred_at": "2026-12-02T23:00:00-05:00",
+      "received_at": "2026-12-03T08:00:00Z"
+    },
+    {
+      "event_id": "E1005-07",
+      "tracking_id": "098-11110005",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "EWR",
+      "occurred_at": "2026-12-03T01:00:00-05:00",
+      "received_at": "2026-12-03T10:00:00Z"
+    },
+    {
+      "event_id": "E1014-05",
+      "tracking_id": "098-11110014",
+      "source_feed": "airline",
+      "code": "CONNECTION_MISSED",
+      "location": "FRA",
+      "occurred_at": "2026-12-03T12:00:00Z",
+      "received_at": "2026-12-03T15:00:00Z"
+    },
+    {
+      "event_id": "E1014-06",
+      "tracking_id": "098-11110014",
+      "source_feed": "airline",
+      "code": "REBOOKED",
+      "location": "FRA",
+      "occurred_at": "2026-12-03T14:00:00Z",
+      "received_at": "2026-12-03T17:00:00Z",
+      "detail": {
+        "flight": "SB 412",
+        "planned_departure": "2026-12-06T18:00:00Z"
+      }
+    },
+    {
+      "event_id": "E1002-06",
+      "tracking_id": "098-11110002",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "ORD",
+      "occurred_at": "2026-12-03T09:00:00-05:00",
+      "received_at": "2026-12-03T18:00:00Z"
+    },
+    {
+      "event_id": "E1020-07",
+      "tracking_id": "098-11110020",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "SFO",
+      "occurred_at": "2026-12-03T09:00:00-05:00",
+      "received_at": "2026-12-03T18:00:00Z"
+    },
+    {
+      "event_id": "E1001-03",
+      "tracking_id": "XS1001",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_CLEARED",
+      "location": "BOM",
+      "occurred_at": "2026-12-03T23:30:00",
+      "received_at": "2026-12-03T20:00:00Z"
+    },
+    {
+      "event_id": "E1008-06",
+      "tracking_id": "098-11110008",
+      "source_feed": "us_broker",
+      "code": "IMPORT_CLEARED",
+      "location": "JFK",
+      "occurred_at": "2026-12-03T15:00:00-05:00",
+      "received_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "event_id": "E1006-04",
+      "tracking_id": "098-11110006",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BLR",
+      "occurred_at": "2026-12-03T22:00:00Z",
+      "received_at": "2026-12-04T01:00:00Z"
+    },
+    {
+      "event_id": "E1012-03",
+      "tracking_id": "XS1012",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_QUERY",
+      "location": "DEL",
+      "occurred_at": "2026-12-04T05:30:00",
+      "received_at": "2026-12-04T02:00:00Z",
+      "detail": {
+        "query": "commercial invoice with HS codes"
+      }
+    },
+    {
+      "event_id": "EORPH-01",
+      "tracking_id": "1Z999AA10000000099",
+      "source_feed": "ups",
+      "code": "IN_TRANSIT",
+      "location": "Oakland, CA",
+      "occurred_at": "2026-12-04T00:00:00Z",
+      "received_at": "2026-12-04T02:00:00Z",
+      "detail": {
+        "dest_zip": "94110"
+      }
+    },
+    {
+      "event_id": "E1007-08",
+      "tracking_id": "CC40000007",
+      "source_feed": "coastline",
+      "code": "IN_TRANSIT",
+      "location": "Commerce, CA",
+      "occurred_at": "2026-12-03T00:00:00",
+      "received_at": "2026-12-04T04:00:00Z"
+    },
+    {
+      "event_id": "E1008-07",
+      "tracking_id": "098-11110008",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "JFK",
+      "occurred_at": "2026-12-04T03:00:00-05:00",
+      "received_at": "2026-12-04T12:00:00Z"
+    },
+    {
+      "event_id": "E1002-07",
+      "tracking_id": "098-11110002",
+      "source_feed": "us_broker",
+      "code": "CARRIER_HANDOVER",
+      "location": "ORD",
+      "occurred_at": "2026-12-04T05:00:00-05:00",
+      "received_at": "2026-12-04T14:00:00Z"
+    },
+    {
+      "event_id": "E1017-04",
+      "tracking_id": "098-11110017",
+      "source_feed": "us_broker",
+      "code": "IMPORT_ARRIVED_AT_BROKER",
+      "location": "JFK",
+      "occurred_at": "2026-12-04T05:00:00-05:00",
+      "received_at": "2026-12-04T14:00:00Z"
+    },
+    {
+      "event_id": "E1001-04",
+      "tracking_id": "098-11110001",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BOM",
+      "occurred_at": "2026-12-04T14:00:00Z",
+      "received_at": "2026-12-04T17:00:00Z"
+    },
+    {
+      "event_id": "E1005-08",
+      "tracking_id": "770000000005",
+      "source_feed": "fedex",
+      "code": "IN_TRANSIT",
+      "location": "Edison, NJ",
+      "occurred_at": "2026-12-04T20:00:00Z",
+      "received_at": "2026-12-04T22:00:00Z"
+    },
+    {
+      "event_id": "EORPH-03",
+      "tracking_id": "1Z999AA10000000098",
+      "source_feed": "ups",
+      "code": "IN_TRANSIT",
+      "location": "Queens, NY",
+      "occurred_at": "2026-12-04T20:00:00Z",
+      "received_at": "2026-12-04T22:00:00Z",
+      "detail": {
+        "dest_zip": "11375"
+      }
+    },
+    {
+      "event_id": "E1006-05",
+      "tracking_id": "098-11110006",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "SFO",
+      "occurred_at": "2026-12-04T20:00:00Z",
+      "received_at": "2026-12-04T23:00:00Z"
+    },
+    {
+      "event_id": "E1002-08",
+      "tracking_id": "770000000002",
+      "source_feed": "fedex",
+      "code": "IN_TRANSIT",
+      "location": "Chicago, IL",
+      "occurred_at": "2026-12-05T06:00:00Z",
+      "received_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "event_id": "E1008-08",
+      "tracking_id": "1Z999AA10000000008",
+      "source_feed": "ups",
+      "code": "IN_TRANSIT",
+      "location": "Worcester, MA",
+      "occurred_at": "2026-12-05T06:00:00Z",
+      "received_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "event_id": "E1017-05",
+      "tracking_id": "098-11110017",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "DEL",
+      "occurred_at": "2026-12-05T06:00:00Z",
+      "received_at": "2026-12-05T09:00:00Z"
+    },
+    {
+      "event_id": "E1001-05",
+      "tracking_id": "098-11110001",
+      "source_feed": "airline",
+      "code": "FLIGHT_ARRIVED",
+      "location": "JFK",
+      "occurred_at": "2026-12-05T08:00:00Z",
+      "received_at": "2026-12-05T11:00:00Z"
+    },
+    {
+      "event_id": "E1003-09",
+      "tracking_id": "1Z999AA10000000003",
+      "source_feed": "ups",
+      "code": "OUT_FOR_DELIVERY",
+      "location": "Austin, TX",
+      "occurred_at": "2026-12-05T10:00:00Z",
+      "received_at": "2026-12-05T12:00:00Z"
+    },
+    {
+      "event_id": "EORPH-02",
+      "tracking_id": "1Z999AA10000000099",
+      "source_feed": "ups",
+      "code": "IN_TRANSIT",
+      "location": "San Francisco, CA",
+      "occurred_at": "2026-12-05T10:00:00Z",
+      "received_at": "2026-12-05T12:00:00Z",
+      "detail": {
+        "dest_zip": "94110"
+      }
+    },
+    {
+      "event_id": "E1007-09",
+      "tracking_id": "CC40000007",
+      "source_feed": "coastline",
+      "code": "IN_TRANSIT",
+      "location": "Los Angeles, CA",
+      "occurred_at": "2026-12-04T02:00:00",
+      "received_at": "2026-12-05T13:00:00Z"
+    },
+    {
+      "event_id": "E1004-01",
+      "tracking_id": "XS1004",
+      "source_feed": "xindus_ops",
+      "code": "PICKED_UP",
+      "location": "Mumbai",
+      "occurred_at": "2026-12-05T21:30:00+05:30",
+      "received_at": "2026-12-05T17:00:00Z"
+    },
+    {
+      "event_id": "E1003-10",
+      "tracking_id": "1Z999AA10000000003",
+      "source_feed": "ups",
+      "code": "DELIVERED",
+      "location": "Austin, TX",
+      "occurred_at": "2026-12-05T16:00:00Z",
+      "received_at": "2026-12-05T18:00:00Z"
+    },
+    {
+      "event_id": "E1018-02",
+      "tracking_id": "098-11110018",
+      "source_feed": "airline",
+      "code": "FLIGHT_DEPARTED",
+      "location": "BOM",
+      "occurred_at": "2026-12-05T18:00:00Z",
+      "received_at": "2026-12-05T21:00:00Z"
+    },
+    {
+      "event_id": "E1004-02",
+      "tracking_id": "XS1004",
+      "source_feed": "in_customs_broker",
+      "code": "EXPORT_FILED",
+      "location": "BOM",
+      "occurred_at": "2026-12-06T07:30:00",
+      "received_at": "2026-12-06T04:00:00Z"
+    },
+    {
+      "event_id": "E1002-09",
+      "tracking_id": "770000000002",
+      "source_feed": "fedex",
+      "code": "IN_TRANSIT",
+      "location": "Chicago, IL",
+      "occurred_at": "2026-12-06T04:00:00Z",
+      "received_at": "2026-12-06T06:00:00Z"
+    },
+    {
+      "event_id": "E1008-09",
+      "tracking_id": "1Z999AA10000000008",
+      "source_feed": "ups",
+      "code": "IN_TRANSIT",
+      "location": "Boston, MA",
+      "occurred_at": "2026-12-06T06:00:00Z",
+      "received_at": "2026-12-06T08:00:00Z"
+    },
+    {
+      "event_id": "E1005-09",
+      "tracking_id": "770000000005",
+      "source_feed": "fedex",
+      "code": "OUT_FOR_DELIVERY",
+      "location": "Newark, NJ",
+      "occurred_at": "2026-12-06T08:00:00Z",
+      "received_at": "2026-12-06T10:00:00Z"
+    }
+  ]
+}

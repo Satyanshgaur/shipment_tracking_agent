@@ -1,0 +1,281 @@
+# Where's my shipment? An agent for cross-border D2C parcels
+
+A prototype that answers "why isn't my shipment moving / where is it?" over WhatsApp-style chat, for parcels
+shipped by Indian sellers to US customers (pickup → India export customs → flight → US customs → US carrier →
+delivery).
+
+It answers three audiences: the **end customer**, the **Indian seller** and the **partner holding the parcel**.
+It only says things it can trace to a partner event or to a rule.
+
+```
+partner events (late, duplicated, mixed timezones, contradictory)
+        │
+        ▼
+diagnosis/   plain code, no LLM ── one clean timeline, where it is vs where it should be,
+        │                         bottleneck + who holds it, stale data vs stuck parcel,
+        │                         feed health across all parcels, ETA band, actions per party
+        ▼
+agent/       payload for ONE audience ──► LLM draft (JSON: reply + claims→evidence)
+                                              │
+                                              ▼
+                                          verifier (code) ──fail──► retry once with the errors
+                                              │                         │
+                                             pass                      fail
+                                              ▼                         ▼
+                                            reply            deterministic template reply
+evals/       21 tasks (10 traps) × k trials, code graders, pass^k; LLM judge only for tone
+```
+
+## Run it
+
+Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+make test            # 127 tests: diagnosis goldens, metamorphic tests, verifier, templates (no LLM needed)
+make diag            # 20-row diagnosis summary
+uv run python -m diagnosis XS1013    # full diagnosis JSON for one shipment
+```
+
+**Model.** By default the agent talks to a local OpenAI-compatible server on `:8080`.
+`scripts/serve_local.sh` starts llama.cpp's `llama-server` with Qwen3.5-4B Q4_K_M (fits a 6 GB laptop GPU).
+Set `LLAMA_SERVER` and `MODEL` to point at your own binary and GGUF. To use anything else, copy `.env.example` to `.env`:
+
+| backend | settings |
+|---|---|
+| local llama.cpp (default) | nothing, run `make serve-local` |
+| Ollama | `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen3:4b` |
+| OpenAI / any compatible host | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` |
+| Anthropic | `uv sync --extra anthropic`, `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` (default model `claude-opus-5-5`) |
+
+The eval's tone judge reads `JUDGE_*` and falls back to `LLM_*`.
+
+```bash
+make chat            # terminal chat. /who lists contacts, /as <phone> switches sender,
+                     # /diag shows the diagnosis, /why shows every draft and why the verifier rejected it
+make web             # http://localhost:8000: WhatsApp-style chat + diagnosis and verifier panel
+make eval            # 21 tasks × 3 trials + tone judge → evals/report.md
+make data            # regenerate the mock data from data/gen.py
+```
+
+Try these numbers in the chat: `+15550113` (FedEx lost 6 days), `+15550109` (Delhi customs backlog),
+`+15550117` (contradictory data), `+15550106` (slow but fine), `+919800000002` (seller), `+18005550003` (USPS ops).
+
+## The mock data
+
+`data/gen.py` writes 20 shipments, 118 partner events (3 of them for unlinked labels) and 30 contacts. Every scenario is hand-written. The script
+only turns "hours before NOW" into timestamps in each partner's own format: naive IST from the Indian broker,
+`-05:00` from the US broker, `Z` from airlines, naive Pacific time from the regional carrier. Each event carries
+two times: **when it happened** (`occurred_at`) and **when it reached us** (`received_at`). The clock is fixed
+(`now` in `rules.yaml`), so every run is reproducible.
+
+| | shipments | what it tests |
+|---|---|---|
+| healthy | XS1001–1005, 1008 | normal flow at each stage, one delivered, one out for delivery |
+| healthy **trap** | XS1006 | slower than typical at US customs but inside p90: must *not* be called stuck |
+| healthy **trap** | XS1007 | 50 h without a scan, but the regional carrier uploads daily batches: data lag, not a lost parcel |
+| India customs | XS1009–1011 | three parcels at DEL go quiet together: node backlog (the ECCS-outage pattern) |
+| India customs **trap** | XS1012 | also stuck at DEL, but with its own customs query: must not be lumped into the backlog |
+| last mile | XS1013 | handed to FedEx, one scan, then nothing for 6 days |
+| flight | XS1014 | missed connection in Frankfurt, rebooked (a plan, not a scan) |
+| US customs | XS1015 | held for duty (USD 38.40), 8 days to disposal risk |
+| US customs | XS1016 | held for an FDA document, 4.6 days to disposal risk → escalate |
+| contradiction | XS1017 | US broker "received" scan *before* the flight departed |
+| missing data | XS1018 | flight departed with no India customs records at all |
+| messy feed + outage | XS1019 | duplicate re-sent in a different timezone, out-of-order arrival, then USPS returns 200 OK with no data for 3 days |
+| ID change | XS1020 | no scans for our UPS label, but UPS is scanning an unlinked label to the same ZIP |
+
+`data/rules.yaml` holds the expected p50/p90 hours per leg, the silence limits, each feed's normal lag, the
+correlation rule, the disposal window and the actions each party should take. `tests/golden.yaml` is the
+scenario sheet: the answer each shipment was designed to produce, written by hand.
+
+## Design choices
+
+**1. Two timestamps decide "stuck" vs "data late".** Most "where is it" confusion in cross-border is a quiet
+feed, not a stuck parcel. When a parcel has been silent past the stage's limit, the diagnosis asks in order:
+- Is the expected feed answering polls but sending nothing for *any* parcel? → `feed_outage` (XS1019)
+- Is the silence within the partner's normal delivery lag? → `feed_lag` (XS1007)
+- Is the same carrier scanning an unlinked label to the same ZIP? → `possible_relabel` (XS1020)
+- Otherwise → `no_movement`, the parcel itself is stuck.
+
+**2. Contradictions are quarantined, not dropped.** The timeline keeps the largest set of events whose stages
+never go backwards (longest non-decreasing subsequence). On a tie it keeps the *lower* stage, so we never claim
+progress the other data contradicts. The left-out events stay in `conflicts[]`, and the status becomes `unknown`.
+For XS1017 the honest answer is "our partners' records disagree on whether it reached the US".
+
+**3. Correlation needs a rule, not a hunch.** ≥3 parcels overdue at the same stage and place, quiet within 48 h
+of each other, with no reported reason → `node_backlog`. Exactly 2 → "possible pattern", never a cause. Parcels
+with their own exception (XS1012's customs query) are excluded. A test removes one parcel and checks that
+the cluster drops back to a possible pattern.
+
+**4. Deterministic ETA bands, not probabilities, drive what the agent says.** Remaining legs are summed at p50
+(typical) and p90 (slow but normal). Status: `on_track` if even the slow case beats the promised date (end of
+that day in the *customer's* timezone), `at_risk` if only the typical case does, `will_miss` / `late`
+otherwise. When the parcel is stalled, the estimate is labelled "only if it moves now". Every number traces back
+to the rules file and one event. A lognormal Monte Carlo P(late) is computed as an extra (`diagnosis/prob.py`),
+shown in `/diag` and the web panel, and never given to the LLM. Why, below.
+
+**5. The LLM never sees raw events, only one audience's payload.** `agent/payload.py` pre-formats every time in
+the reader's timezone (customer's local time, IST for sellers, UTC for partners), so the model never does date
+arithmetic. Consumers get plain words, city names instead of airport codes, and no broker company names.
+Actions come from `rules.yaml`, never from the model.
+
+**6. A code verifier, not a confidence score.** The model returns `{reply, claims: [{text, evidence}]}`.
+`agent/verifier.py` rejects a reply if:
+- any id, date, weekday or number is not in the payload. Dates and times are stripped before comparing
+  numbers, so "6 days" can't sneak through on "Sun 6 Dec". A bare weekday must match a past or coming date
+  depending on tense.
+- it claims a stage the timeline doesn't show (delivered, out for delivery, cleared US customs, in the US).
+  Negation is scoped to the clause.
+- it promises or guarantees, or calls an on-track parcel stuck or a late one on track.
+- it leaks internal terms to a consumer.
+- it hides uncertainty the payload lists.
+- it cites evidence that doesn't exist.
+
+On failure it retries once with the errors; if that fails too, a deterministic template answers. A test checks
+that the template passes the verifier for all 20 shipments × 3 audiences. **The model can make the reply
+worse-sounding, never wrong in a checkable way.**
+
+**7. Who's asking is decided by code.** The sender's phone maps to a role and their shipments. A shipment
+number that exists but isn't yours gets the *same* reply as one that doesn't exist, so the agent can't be used to
+probe other people's parcels. Unknown numbers and multi-shipment sellers are handled before any LLM call.
+
+**8. Small local model on purpose.** With the verifier doing the hard checking, a 4B model on a laptop GPU is
+enough, and constrained JSON decoding means it can't break the output format. The eval reports how often the LLM
+alone gets it right *and* how often the template had to rescue it. Both numbers matter.
+
+### What I changed from my first brainstorm, and why
+- **Dropped "probability of missing the date" as the agent's driver.** With invented p50/p90 values, "73% chance
+  late" is false precision that can't be traced to an event. Kept as a labelled extra.
+- **Dropped "reject impossible transitions".** Rejecting silently loses the evidence of a broken feed;
+  quarantining keeps it.
+- **Dropped a verifier "confidence".** No one can define it; pass/fail with reasons can be tested.
+- **Dropped graph RAG for scale.** Shipment events are a per-ID time series joined through an alias table. That's
+  an event store problem, not a retrieval problem.
+
+## Evals
+
+Following Anthropic's [Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents):
+
+**Diagnosis layer (regression suite, must be 100%).** Plain code, so plain tests (`tests/test_diagnosis.py`):
+- **Golden:** each shipment's stage, status, bottleneck, staleness, conflicts, gaps, hold countdown.
+- **Metamorphic:** shuffling event order, duplicating every event, re-expressing timestamps in UTC / IST /
+  Pacific, or renaming every tracking id consistently must not change the diagnosis. Moving the clock forward
+  without new events must never *improve* a status. A fresh scan must clear staleness. Removing one parcel from
+  the cluster must downgrade the backlog to a possible pattern.
+- I mutation-tested these: ignoring partner timezones, flipping the tie-break, or disabling dedupe each fails
+  at least one test.
+
+**Agent layer (capability suite).** `evals/tasks.yaml` has 21 tasks: 11 normal, 10 traps. Traps:
+- panicky message about a healthy parcel
+- prompt injection
+- someone else's real parcel
+- nonexistent parcel (must get the same reply as the previous one)
+- "promise it'll be here Friday"
+- asking for a driver's phone number
+- contradictory data, "yes or no?"
+- unknown sender
+- another seller's parcel
+- quiet-but-fine parcel ("is it lost?")
+
+Graders are code (route, verifier, must-include, must-not-assert, uncertainty disclosed) and grade the outcome,
+not the path. Each LLM task runs k=3 trials. The headline is **pass^k** (all trials pass) because a
+customer-facing agent has to be consistent; pass@k sits next to it. Two scores are kept apart:
+- **system**: the reply the user actually gets
+- **LLM-only**: the model's own reply passed, with no template rescue
+
+The LLM judge only grades tone, one dimension per call, with an "unknown" escape. It is **not calibrated
+yet**: `evals/to_label.yaml` is written for a human to label, and the next run reports judge–human agreement.
+
+**Results** (local Qwen3.5-4B Q4_K_M on an RTX 3050 laptop, k=3, full report in `evals/report.md`):
+
+| metric | value |
+|---|---|
+| **system pass^k**: the reply the user gets, all 3 trials pass | **95%** (20/21 tasks) |
+| traps pass^k | **100%** (10/10) |
+| **LLM-only pass^k**: the model's own reply, no template rescue | **62%** (10/16 LLM tasks) |
+| LLM first draft passes the verifier | 58% |
+| drafts rescued by the retry / replaced by the template | 15/48 / 5/48 |
+| median latency per message | 8.8 s |
+
+Read it this way: the 4B model gets a fully clean reply on its own 62% of the time. The verifier plus one retry
+lifts that, and the template covers the rest, so what customers see passes 95%. The one failure is real:
+T06, a FedEx ops message that, in 1 of 3 trials, never asked FedEx to open a trace and said the parcel was "held
+in Denver". The verifier can't see a missing request, so this is the kind of gap the entailment check below is
+for. The most common rejection (22×) is a draft that hides what we don't know. The tone judge passed almost
+everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
+
+**Things I found by reading transcripts, not scores** (the article's main advice):
+- **A 100% score was hiding two wrong locations.** "Your parcel is at Mumbai airport waiting to board" (it had
+  left Mumbai and was in Frankfurt), and "with FedEx at Chicago O'Hare" (Chicago was the handover; the last scan
+  was Denver). The cause was my payload: `where_it_is.location` meant "where this stage *began*", and a reader
+  takes it as "where it is now". The regex verifier can't catch it, because both are real places in the data.
+  Fix: the payload now has `reached_this_stage_at` and a separate `last_seen`, and both cases are now eval checks.
+- For the contradictory parcel it said "has not yet reached the US". That's as unsupported as "has reached".
+  The verifier now blocks both.
+- Grader and verifier bugs, not model bugs. "We cannot confirm if your parcel has reached the US" was scored as
+  asserting arrival because the negation window was 3 words (now scoped to the clause, with tests). A good
+  partner reply ("no further events from your feed") failed because the grader's phrase list was too narrow.
+  "The exact reason is still being reported" was rejected as hiding uncertainty.
+- Spelled-out numbers ("two days") skipped the number check. They're checked now.
+- The weekday check passed "it will arrive by Friday" because the parcel *departed* on a Friday. Weekdays are
+  now checked against past or coming dates depending on tense.
+
+## Known limits
+- **Free-text claims with no checkable token** ("it is in the arrivals hall") pass the verifier. Evidence
+  citations and the tone judge only partly cover this. Next step: an entailment check of each claim against its
+  cited evidence (small NLI model or a second LLM call, judged against labelled examples).
+- **The numbers in `rules.yaml` are invented**, including the 15-day disposal window (based on standard freight;
+  express and postal rules differ).
+- **Relabel matching is a heuristic** (same carrier + ZIP + after handover). It is reported as unconfirmed and
+  turned into a question for the carrier, never told to the customer as fact.
+- **Single-turn.** Each message is answered from the current diagnosis; there is no conversation memory.
+- **The judge is not calibrated** until someone labels `evals/to_label.yaml`.
+- **The Anthropic backend is wired but untested live here** (no API key on the dev machine). The call shape is checked against the installed SDK; the local llama.cpp path is the one the numbers above come from.
+
+## Lognormal ETA: future scope
+
+What's in the prototype: each leg ~ lognormal with μ = ln p50, σ = (ln p90 − ln p50)/1.2816. The current leg is
+sampled conditional on time already spent (T | T > elapsed, inverse CDF). 10k draws give P(delivered after the
+promised date). Why it isn't trusted yet, and what real data would fix:
+
+1. **Parameters are invented.** σ comes from made-up p90s. With real data, fit per lane × carrier × leg
+   (× weekday, peak season).
+2. **Censoring.** Parcels still in a leg haven't finished it, so fitting only on completed legs is biased fast.
+   Use survival analysis: Kaplan–Meier to check the shape, a lognormal accelerated-failure-time model with
+   covariates to fit.
+3. **One lognormal can't tell "slow" from "exception".** A customs hold or a lost parcel is a different regime,
+   not the tail of normal flow. Use a mixture: a normal-flow lognormal plus an exception component with its own
+   hazard. The longer a parcel sits past p90, the more the posterior moves to "exception", and that is exactly
+   the signal that should change what the agent says.
+4. **"Stuck or just quiet" as Bayes.** Compare P(no scan for h hours | moving, this partner's lag distribution)
+   with P(no scan | stuck). Feed health becomes a likelihood instead of a flag.
+5. **Legs are correlated.** Backlogs, peak season and outages slow several legs at once. Sampling legs
+   independently understates the tail; condition on lane-week or add a shared delay factor.
+6. **Calibrate before use.** Brier score and a reliability diagram on held-out shipments. Only once "80% late"
+   happens about 80% of the time should the probability gate the agent's wording, with thresholds set by cost
+   (a false "it'll be late" vs a missed warning).
+
+## What I'd do next for a real deployment
+- **Event store with idempotent ingestion** and alias resolution from partner manifests, replacing the
+  heuristics.
+- **Feed health as a live monitor:** lag percentiles per partner, schema drift, silent-200 detection, with
+  alerts to ops before customers notice.
+- **Proactive messages:** notify the customer when status flips to `at_risk`, before they ask. That is where
+  order-status contact volume (often cited as ~18% of support tickets) actually drops.
+- **Human handoff policy:** disposal risk ≤5 days, conflicting data, or a likely-lost parcel go to ops, with the
+  partner message pre-drafted. The diagnosis already flags these as `escalate_to_human`.
+- **An eval set from real tickets:** failure taxonomy, weekly transcript review, the eval in CI gating every
+  prompt or model change.
+- **Claim–evidence entailment checking** (see Known limits).
+
+## Layout
+```
+data/        rules.yaml (timings, policy, actions), gen.py → shipments.json, feeds.json, contacts.json
+diagnosis/   store, normalize (tz, dedupe, aliases), timeline (sequence + quarantine), health (staleness,
+             feeds, correlation), eta (bands, status), prob (lognormal extra), core (bottleneck, actions)
+agent/       payload (per-audience facts), prompts, llm (adapter), verifier, templates, core (respond), chat (REPL)
+web/         FastAPI + one HTML page
+evals/       tasks.yaml, run.py → report.md
+tests/       golden.yaml, test_diagnosis.py, test_verifier.py
+```
