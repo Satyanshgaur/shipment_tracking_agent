@@ -149,3 +149,27 @@ def test_unfound_number_must_be_named_as_not_found():
     ev = [{"text": "x", "evidence": ["status"]}]
     assert not verify("XS1001 is on track. We don't have any information on XS1002 yet.", ev, p).ok
     assert verify("XS1001 is on track. I couldn't find XS1002 on your account.", ev, p).ok
+
+
+# ---- completeness: the omissions that kept failing evals ----
+
+def test_where_question_needs_the_last_seen_place():
+    p, ev = P("XS1013"), [{"text": "x", "evidence": ["status"]}]
+    msg = "where is my package"
+    assert not verify("It hasn't been scanned since Mon 30 Nov and we don't know where it is.", ev, p, message=msg).ok
+    assert verify("It was last seen in Denver, CO on Mon 30 Nov; we don't know where it is now.", ev, p, message=msg).ok
+
+
+def test_seller_hold_reply_needs_amount_and_deadline():
+    p, ev = P("XS1015", "seller"), [{"text": "x", "evidence": ["status"]}]
+    assert not verify("XS1015 is held at JFK for duty of USD 38.40. We don't know how long customs takes.", ev, p).ok
+    assert verify("XS1015 is held for duty of USD 38.40; please pay it in the seller panel, 8 days are left. "
+                  "We don't know how long customs takes.", ev, p).ok
+
+
+def test_summary_that_names_a_late_parcel_must_name_all_of_them():
+    from agent.payload import build_multi
+    c = STORE.contacts["+919800000002"]
+    m = build_multi([DIAGS[r] for r in c["shipment_refs"]], STORE, "seller", compact=True)
+    ev = [{"text": "x", "evidence": ["by_status"]}]
+    assert not verify("XS1013 and XS1016 are late; we don't know when they'll move.", ev, m).ok

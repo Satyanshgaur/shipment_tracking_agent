@@ -109,7 +109,8 @@ async function pollOutbox() {
 async function refreshMeta() {
   const meta = await (await fetch("/api/meta")).json();
   $("#meta").innerHTML = `model ${esc(meta.model)} · now ${fmt(meta.now)}` +
-    (meta.model_problem ? ` · <b style="color:var(--bad)">${esc(meta.model_problem)}</b>` : "");
+    (meta.model_problem ? ` · <b style="color:var(--bad)">${esc(meta.model_problem)}</b>` : "") +
+    (meta.code_changed ? ` · <b style="color:var(--warn)">code changed since this server started: restart make web</b>` : "");
 }
 
 function bubble(cls, html) {

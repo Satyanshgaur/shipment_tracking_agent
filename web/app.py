@@ -11,6 +11,15 @@ from agent.core import Agent
 from agent.memory import Turn
 
 app = FastAPI(title="Xindus shipment agent")
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def code_stamp() -> float:
+    """Newest modification time of the Python code this server runs."""
+    return max(f.stat().st_mtime for d in ("agent", "diagnosis", "web", "data") for f in (ROOT / d).glob("*.py"))
+
+
+STARTED_WITH = code_stamp()
 agent = Agent()
 HERE = Path(__file__).parent
 
@@ -33,7 +42,9 @@ def contacts():
 @app.get("/api/meta")
 def meta():
     agent.refresh()
-    return {"model": agent.llm.describe(), "model_problem": agent.llm.ping(), "now": agent.store.rules.now.isoformat()}
+    return {"model": agent.llm.describe(), "model_problem": agent.llm.ping(), "now": agent.store.rules.now.isoformat(),
+            # the page is read from disk on every load, the server's code only at start: say when they differ
+            "code_changed": code_stamp() > STARTED_WITH}
 
 
 @app.get("/api/diagnosis/{ref}")

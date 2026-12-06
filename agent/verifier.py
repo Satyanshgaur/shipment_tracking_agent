@@ -355,8 +355,40 @@ STATUS_TALK = re.compile(r"\d|\b(customs|arriv|deliver|estimate|on track|at risk
                          r"stuck|held|moving|promised|carrier|ups|fedex|usps)", re.I)
 
 
+WHERE_Q = re.compile(r"\bwhere\b|\blocation\b|\bwhereabouts\b", re.I)
+REQUEST = re.compile(r"\b(please|could you|can you|kindly|we need you to|requesting|request that)\b|\?", re.I)
+
+
+def _completeness(reply: str, payload: dict, message: str) -> list[str]:
+    """What the reply must not leave out, derived from the diagnosis. The other checks catch false statements;
+    these catch the omissions that kept failing evals: no location for "where is it?", a seller told about a
+    hold but not what to pay or by when, a partner given no request, a summary that drops a late parcel."""
+    errors, low = [], reply.lower()
+    ships = payload.get("shipments")
+    if ships is None:
+        ls = payload.get("last_seen") or {}
+        place = (ls.get("where") or "").split(",")[0].lower()
+        if message and WHERE_Q.search(message) and place and place not in low:
+            errors.append(f"they asked where it is; say where it was last seen ({ls['where']})")
+        action = payload.get("action_for_reader") or ""
+        if action and payload["audience"] in ("seller", "partner"):
+            said = _numbers(reply)
+            for token in re.findall(r"USD \d+(?:\.\d+)?|\d+(?:\.\d+)? days", action):
+                if not (_numbers(token) & said):          # "8.0 days" is satisfied by "8 days"
+                    errors.append(f"leaves out part of the action they must take: '{token}'")
+            if payload["audience"] == "partner" and not REQUEST.search(reply):
+                errors.append("a partner reply must make the request in action_for_reader (e.g. 'please ...')")
+    else:
+        troubled = [r for st in ("late", "will miss") for r in payload.get("by_status", {}).get(st, [])]
+        named = [r for r in troubled if r in reply]
+        if named and len(named) < len(troubled):
+            missing = [r for r in troubled if r not in reply]
+            errors.append(f"names some late / will-miss parcels but leaves out {', '.join(missing)}")
+    return errors
+
+
 def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | None = None,
-           earlier: list[str] | None = None) -> Verdict:
+           earlier: list[str] | None = None, message: str = "") -> Verdict:
     """payload is one shipment's facts, or {"shipments": [...]} when the message covers several.
     earlier: what the agent already said in this conversation (for "say what we don't know once")."""
     if not reply.strip():
@@ -391,6 +423,8 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
     if talks_status and not already_said and any(sp["unknowns"] for sp in discussed) \
             and not any(h in low for h in HEDGES):
         errors.append("the diagnosis lists unknowns but the reply does not say what we don't know")
+
+    errors += _completeness(reply, payload, message)
 
     # a number that isn't on their account: say so plainly ("no information yet" hints that it exists)
     if payload.get("not_found_ids") and not re.search(r"\b(couldn't|could not|can't|cannot|unable to|didn't|did not)"

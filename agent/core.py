@@ -171,7 +171,7 @@ class Agent:
             except Exception as e:  # bad output, timeout, provider error: fall through to the template
                 res.attempts.append({"error": f"{type(e).__name__}: {e}"})
                 break
-            v = verify(out.get("reply", ""), out.get("claims", []), p, earlier=earlier)
+            v = verify(out.get("reply", ""), out.get("claims", []), p, earlier=earlier, message=message)
             res.attempts.append({"draft": out, "ok": v.ok, "errors": v.errors})
             if v.ok:
                 res.reply, res.claims = out["reply"], out["claims"]

@@ -123,7 +123,8 @@ def test_multi_facts_are_checked_per_shipment():
     assert not verify("XS1013 is on track. We don't know more yet.", ev, p).ok
     # the following sentence inherits the shipment named before it
     assert not verify("About XS1016: it is held at customs. It has cleared US customs.", ev, p).ok
-    ok = verify("XS1002 is on track. XS1013 is late; FedEx hasn't scanned it, we don't know where it is.", ev, p)
+    ok = verify("XS1002 is on track. XS1013 is late; FedEx hasn't scanned it, we don't know where it is. "
+                "XS1016 is late too, and XS1010 will miss its date.", ev, p)
     assert ok.ok, ok.errors
 
 
@@ -184,7 +185,8 @@ def test_late_is_checked_against_status():
     assert not ok("XS1009 is late.", "XS1009").ok
     assert not verify("XS1010 and XS1009 are late; we don't know the cause.",
                       [{"text": "x", "evidence": ["XS1009.status"]}], _multi("+919900000001")).ok
-    v = verify("XS1013 is late, but XS1002 is on track; we don't know where XS1013 is.",
+    v = verify("XS1013 is late, but XS1002 is on track; we don't know where XS1013 is. XS1016 is late too, "
+               "and XS1010 will miss its date.",
                [{"text": "x", "evidence": ["XS1013.status"]}], _multi("+919800000002"))
     assert v.ok, v.errors
 

@@ -57,7 +57,7 @@ def grade(task: dict, res, earlier: list[str] | None = None) -> dict:
     if route != "answered":
         return g
     reply = res.reply
-    v = verify(reply, res.claims, res.payload, earlier=earlier)
+    v = verify(reply, res.claims, res.payload, earlier=earlier, message=task.get("message", ""))
     g["verifier"] = (v.ok, "; ".join(v.errors[:3]))
     missing = []
     for group in task.get("must_include", []):
