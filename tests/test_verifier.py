@@ -158,3 +158,10 @@ def test_multi_evidence_paths():
     p = _multi("+919800000003")
     assert evidence_ok("shipments.XS1011.status", p)
     assert not evidence_ok("shipments.XS1001.status", p)
+
+
+@pytest.mark.parametrize("ref", sorted(DIAGS))
+def test_partner_fallback_quotes_the_partners_own_number(ref):
+    p = P(ref, "partner")
+    reply, _ = render(p)
+    assert p["ids"]["awb"] in reply and p["ids"]["carrier_tracking"] in reply

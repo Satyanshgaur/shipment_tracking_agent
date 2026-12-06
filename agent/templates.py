@@ -39,7 +39,10 @@ def render(p: dict, name: str | None = None) -> tuple[str, list[dict]]:
     greet = f"Hi {name}, " if name else "Hi, "
     parts, claims = [], []
 
-    parts.append(f"{greet}update on {ref}. {_where(p)}")
+    ids = p["ids"]
+    # partners know the parcel by their own number (airway bill or carrier tracking), not our ref
+    known_as = f" (AWB {ids['awb']}, carrier tracking {ids['carrier_tracking']})" if p["audience"] == "partner" else ""
+    parts.append(f"{greet}update on {ref}{known_as}. {_where(p)}")
     if p.get("where_it_is"):
         claims.append({"text": "current stage", "evidence": [p["where_it_is"]["evidence"], p["last_seen"]["evidence"]]})
 

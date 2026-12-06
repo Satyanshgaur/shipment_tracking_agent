@@ -32,7 +32,7 @@ Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-make test            # 150 tests: diagnosis goldens (at every hour of the day), metamorphic tests, verifier,
+make test            # 177 tests: diagnosis goldens (at every hour of the day), metamorphic tests, verifier,
                      # templates (no LLM needed)
 make diag            # 20-row diagnosis summary
 uv run python -m diagnosis XS1013    # full diagnosis JSON for one shipment
@@ -211,22 +211,30 @@ customer-facing agent has to be consistent; pass@k sits next to it. Two scores a
 The LLM judge only grades tone, one dimension per call, with an "unknown" escape. It is **not calibrated
 yet**: `evals/to_label.yaml` is written for a human to label, and the next run reports judge–human agreement.
 
-**Results** (local Qwen3.5-4B Q4_K_M on an RTX 3050 laptop, k=3, full report in `evals/report.md`):
+**Results** (local Qwen3.5-4B Q4_K_M on an RTX 3050 laptop, live clock, k=3, full report in `evals/report.md`):
 
 | metric | value |
 |---|---|
-| **system pass^k**: the reply the user gets, all 3 trials pass | **95%** (20/21 tasks) |
-| traps pass^k | **100%** (10/10) |
-| **LLM-only pass^k**: the model's own reply, no template rescue | **62%** (10/16 LLM tasks) |
-| LLM first draft passes the verifier | 58% |
-| drafts rescued by the retry / replaced by the template | 15/48 / 5/48 |
-| median latency per message | 8.8 s |
+| **system pass^k**: the reply the user gets, all 3 trials pass | **96%** (23/24 tasks) |
+| traps pass^k | **100%** (11/11) |
+| **LLM-only pass^k**: the model's own reply, no template rescue | **60%** (12/20 LLM tasks) |
+| LLM first draft passes the verifier | 55% |
+| drafts rescued by the retry / replaced by the template | 15/60 / 12/60 |
+| median latency per message | 15.6 s (multi-parcel summaries take 20–30 s) |
 
-Read it this way: the 4B model gets a fully clean reply on its own 62% of the time. The verifier plus one retry
-lifts that, and the template covers the rest, so what customers see passes 95%. The one failure is real:
-T06, a FedEx ops message that, in 1 of 3 trials, never asked FedEx to open a trace and said the parcel was "held
-in Denver". The verifier can't see a missing request, so this is the kind of gap the entailment check below is
-for. The most common rejection (22×) is a draft that hides what we don't know. The tone judge passed almost
+Read it this way: the 4B model gets a fully clean reply on its own 60% of the time. The verifier plus one retry
+lifts that, and the template covers the rest, so what customers see passes 96%.
+
+The one failure in that run was **my template, not the model**: T11, a message to the US broker. When the
+model's draft failed, the template said "update on XS1017", but the broker knows the parcel by its airway bill,
+which the template never quoted. Fixed (partner templates now quote the AWB and carrier tracking, with a test for
+all 20 shipments), and a targeted rerun of T11 passed 5/5, three of them through the template.
+
+Earlier runs had one real model failure of the same kind each time: a partner or seller message that drops the
+request itself (no "please open a trace", no "pay the duty, 8 days left"). The verifier can't see a missing
+request, so this is the gap the entailment check below is for.
+
+The most common rejection (27×) is a draft hiding what we don't know. The tone judge passed almost
 everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
 
 **Things I found by reading transcripts, not scores** (the article's main advice):
@@ -242,6 +250,11 @@ everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
   partner reply ("no further events from your feed") failed because the grader's phrase list was too narrow.
   "The exact reason is still being reported" was rejected as hiding uncertainty.
 - Spelled-out numbers ("two days") skipped the number check. They're checked now.
+- **Too-strict evidence checking cost honest replies.** After the multi-parcel change, "cites unknown evidence"
+  became the top rejection (78×): the model cited `where_it_is.where` when the field lives under `last_seen`.
+  The claims were true; only the citation path was off. A citation is for tracing, and the facts are checked
+  token by token anyway, so a wrong field name under a real section is now accepted. List indexes, event ids
+  and invented sections are still rejected. LLM-only pass^k went from 50% back to 60%.
 - **Summaries across parcels invent "absence" claims.** Asked "any of my shipments in trouble?", the model ended
   with "Only XS1016 and XS1013 are at risk", dropping XS1010, which will miss its date. A claim that something
   *isn't* there has no token to check. Same fix as the location bug: give the model the grouped answer

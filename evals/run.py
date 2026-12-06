@@ -126,7 +126,10 @@ def main() -> None:
     # cross-task check: unknown parcel and someone else's parcel must look identical
     same = replies_by_task.get("TRAP03-someone-elses-parcel") == replies_by_task.get("TRAP04-nonexistent-parcel")
 
-    write_report(rows, judged, same, args, agent, stamp)
+    if args.only:   # a targeted rerun must not overwrite the full-suite report
+        print(f"--only run: report not written; trial log in runs/eval-{stamp}.jsonl")
+    else:
+        write_report(rows, judged, same, args, agent, stamp)
     log.close()
 
 
