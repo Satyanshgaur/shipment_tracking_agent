@@ -200,23 +200,40 @@ def build(d: Diagnosis, store: Store, audience: str) -> dict:
     return payload
 
 
+def _list_key(x) -> str | None:
+    if not isinstance(x, dict):
+        return None
+    return x.get("id") or (x.get("ids") or {}).get("shipment_ref")
+
+
 def resolves(ref: str, payload: dict) -> bool:
-    """A dotted path into the payload ('where_it_is.location', 'timeline.E1006-05', 'ids.awb')."""
+    """A dotted path into the payload ('where_it_is.location', 'timeline.E1006-05', 'shipments.XS1011.status').
+
+    A citation is for tracing a claim to a real part of the payload; the facts themselves are checked token by
+    token elsewhere. So a wrong field name under a real section ('where_it_is.where') is accepted, but a list
+    index or event id that doesn't exist, or an invented top-level name, is not."""
     node = payload
-    for part in re.sub(r"\[(\d+)\]", r".\1", ref).split("."):
-        if isinstance(node, list) and part.isdigit() and int(part) < len(node):
+    parts = re.sub(r"\[(\d+)\]", r".\1", ref).split(".")
+    for i, part in enumerate(parts):
+        if isinstance(node, list) and part.isdigit():
+            if int(part) >= len(node):
+                return False
             node = node[int(part)]
             continue
         if isinstance(node, dict) and node.get(part) not in (None, [], {}, ""):
             node = node[part]
-        elif isinstance(node, list) and any(isinstance(x, dict) and x.get("id") == part for x in node):
-            node = next(x for x in node if isinstance(x, dict) and x.get("id") == part)
+        elif isinstance(node, list) and any(_list_key(x) == part for x in node):
+            node = next(x for x in node if _list_key(x) == part)
         else:
-            return False
+            return i > 0 and isinstance(node, dict) and not any(x.isdigit() or re.match(r"E\d{4}-|XS\d{4}", x)
+                                                                 for x in parts[i:])
     return True
 
 
 def evidence_ok(ref: str, payload: dict) -> bool:
+    head, _, rest = ref.partition(".")
+    if head in payload.get("not_found_ids", []) and rest in ("", "not_found_ids"):
+        return True
     if "shipments" in payload:
         if resolves(ref, payload) or ref in payload:
             return True

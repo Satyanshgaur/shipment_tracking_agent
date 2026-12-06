@@ -138,3 +138,23 @@ def test_multi_evidence_by_ref():
     p = _multi("+919800000002")
     assert evidence_ok("XS1013.status", p) and evidence_ok("XS1016.hold", p)
     assert not evidence_ok("XS1001.status", p)        # not this seller's shipment
+
+
+@pytest.mark.parametrize("ref,ok", [
+    ("where_it_is.where", True),        # real section, wrong field name: still traceable
+    ("last_seen.where", True),
+    ("timeline[2].when", True),
+    ("timeline[99].when", False),       # index that doesn't exist
+    ("timeline.E9999-01", False),       # event that doesn't exist
+    ("made_up_section", False),         # invented top-level name
+])
+def test_evidence_resolution(ref, ok):
+    from agent.payload import evidence_ok
+    assert evidence_ok(ref, P("XS1001")) is ok
+
+
+def test_multi_evidence_paths():
+    from agent.payload import evidence_ok
+    p = _multi("+919800000003")
+    assert evidence_ok("shipments.XS1011.status", p)
+    assert not evidence_ok("shipments.XS1001.status", p)
