@@ -63,7 +63,8 @@ class LLM:
                                 "json_schema": {"name": "reply", "strict": True, "schema": schema}},
         }
         r = httpx.post(f"{self.base_url.rstrip('/')}/chat/completions", json=body, headers=headers, timeout=180)
-        r.raise_for_status()
+        if r.status_code >= 400:   # keep the server's own reason (e.g. "request exceeds context size")
+            raise RuntimeError(f"model server returned {r.status_code}: {r.text[:300]}")
         return r.json()["choices"][0]["message"]["content"]
 
     def _anthropic(self, system, user, schema, max_tokens) -> str:

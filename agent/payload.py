@@ -93,7 +93,15 @@ def consumer_safe(text: str | None, store: Store) -> str | None:
     return text
 
 
-def build(d: Diagnosis, store: Store, audience: str) -> dict:
+def action_for(d: Diagnosis, audience: str, reader_partner: str | None) -> str | None:
+    """A partner gets the partner action only if it is the party that has to act; another partner
+    (the airline asking about a parcel FedEx now holds) gets none."""
+    if audience == "partner" and reader_partner and d.bottleneck.party != reader_partner:
+        return None
+    return d.actions.get(audience)
+
+
+def build(d: Diagnosis, store: Store, audience: str, reader_partner: str | None = None) -> dict:
     tz = tz_for(audience, d)
     place = (lambda c: AIRPORTS.get(c, c)) if audience == "consumer" else (lambda c: c)
     words = store.rules["consumer_words"]
@@ -187,7 +195,7 @@ def build(d: Diagnosis, store: Store, audience: str) -> dict:
         "days_since_last_update": round(d.stale.silence_hours / 24) if d.stale.silence_hours else 0,
         "unknowns": [CONSUMER_CONFLICT if audience == "consumer" and u.startswith("Partner data disagrees")
                      else safe(u) for u in d.unknowns],
-        "action_for_reader": safe(d.actions.get(audience)),
+        "action_for_reader": safe(action_for(d, audience, reader_partner)),
         "escalated_to_human_team": d.escalate_to_human,
         "timeline": timeline,
     }
@@ -267,19 +275,36 @@ def evidence_keys(payload: dict) -> set[str]:
 SEVERITY = ["late", "will miss", "at risk", "unknown", "on track", "delivered"]
 
 
-def build_multi(diags: list[Diagnosis], store: Store, audience: str, compact: bool, max_items: int = 10) -> dict:
+# Fields a summary entry keeps. Everything else (timeline, freshness, alerts, conflicts) is dropped: a summary
+# across many parcels has to fit a small model's context, and detail is one "what about XS1013?" away.
+SUMMARY_KEYS = ("ids", "status", "promised_delivery_date", "where_it_is", "last_seen", "estimate", "problem",
+                "unknowns", "action_for_reader")
+
+
+def _summary(sp: dict) -> dict:
+    out = {k: sp[k] for k in SUMMARY_KEYS if sp.get(k) not in (None, [], {})}
+    if "where_it_is" in out:
+        out["where_it_is"] = {k: out["where_it_is"][k] for k in ("stage", "evidence")}
+    if "problem" in out:
+        out["problem"] = {k: v for k, v in out["problem"].items() if k in ("kind", "detail", "evidence") and v}
+    if "estimate" in out:
+        out["estimate"] = {k: out["estimate"][k] for k in ("typical", "slow_case")}
+    out["unknowns"] = sp["unknowns"][:1]
+    out["timeline"] = []
+    return out
+
+
+def build_multi(diags: list[Diagnosis], store: Store, audience: str, compact: bool, max_items: int = 10,
+                reader_partner: str | None = None) -> dict:
     """Facts for a message about several shipments. compact=True for a general question across all of the
-    sender's parcels: each shipment keeps its status, position, problem, action and unknowns but only the
-    last 3 timeline events, problems first. Shipments past max_items are listed by ref only."""
-    ships = [build(d, store, audience) for d in diags]
+    sender's parcels: one short summary entry per shipment (no timeline), problems first. Shipments past
+    max_items are listed by ref only; by_status still covers every one of them."""
+    ships = [build(d, store, audience, reader_partner) for d in diags]
     for sp in ships:
         for k in ("audience", "now"):
             sp.pop(k, None)
-        if compact:
-            sp["timeline"] = sp["timeline"][-3:]
-            sp.pop("feed_alerts", None)
     if compact:
-        ships.sort(key=lambda sp: SEVERITY.index(sp["status"]))
+        ships = sorted((_summary(sp) for sp in ships), key=lambda sp: SEVERITY.index(sp["status"]))
     shown, rest = ships[:max_items], ships[max_items:]
     tz = tz_for(audience, diags[0])
     now = diags[0].now

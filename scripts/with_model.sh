@@ -21,6 +21,10 @@ is_up() { curl -s -m 2 -o /dev/null -w '%{http_code}' "${base%/}/models" | grep 
 
 if [ "$provider" = "openai" ] && [[ "$base" =~ ^http://(localhost|127\.0\.0\.1):([0-9]+) ]]; then
   port="${BASH_REMATCH[2]}"
+  # two commands starting at once must not both launch a model (6 GB GPUs fit one): check-and-start under a lock
+  mkdir -p runs
+  exec 9>runs/.model-start.lock
+  flock 9
   if is_up; then
     echo "model server already running at $base"
   else
@@ -39,6 +43,7 @@ if [ "$provider" = "openai" ] && [[ "$base" =~ ^http://(localhost|127\.0\.0\.1):
     done
     [ -n "$started" ] && is_up && echo "model server ready"
   fi
+  flock -u 9
 fi
 
 "$@"

@@ -218,7 +218,9 @@ def _global_checks(reply: str, payload: dict) -> list[str]:
 def _shipment_checks(text: str, p: dict, status_words: bool = True) -> list[str]:
     """Checks that depend on ONE shipment's facts: stage claims, conflicts, status words."""
     errors: list[str] = []
-    codes = " ".join(t["what"].lower() for t in p["timeline"])
+    codes = " ".join(t["what"].lower() for t in p.get("timeline", []))
+    if p.get("last_seen"):
+        codes += " " + p["last_seen"]["what"].lower()
     stage = (p.get("where_it_is") or {}).get("stage", "").lower()
     facts = {
         "delivered": p["status"] == "delivered",
@@ -249,6 +251,10 @@ def _shipment_checks(text: str, p: dict, status_words: bool = True) -> list[str]
         if p["status"] in ("late", "will miss", "at risk", "unknown") and \
                 _asserted(r"\b(on track|on time|on schedule|no delay|nothing to worry)\b", text):
             errors.append(f"says {p['ids']['shipment_ref']} is on track, but the status is {p['status']}")
+        # "late" means past the promised date; at risk / will miss are not late yet
+        if p["status"] != "late" and _asserted(r"\b(is|are|was|were|now|already|running) late\b|"
+                                               r"\b(missed|past) (its|the|their) promised", text):
+            errors.append(f"says {p['ids']['shipment_ref']} is late, but the status is {p['status']}")
     return errors
 
 
@@ -257,14 +263,19 @@ def _ship_ids(p: dict) -> list[str]:
 
 
 def _segments(reply: str, ships: list[dict]) -> list[tuple[str, list[dict]]]:
-    """Split a multi-shipment reply into sentences and attach each to the shipments it names.
-    A sentence that names none belongs to the last-named shipment ("XS1009 is at customs. It is late.")."""
+    """Split a multi-shipment reply into clauses and attach each to the shipments it names.
+    A clause that names none belongs to the last-named shipment ("XS1009 is at customs. It is late.").
+    Clauses (not just sentences) so "XS1002 is on track, but XS1013 is late" checks each half separately,
+    and "XS1010 and XS1009 are late" checks XS1009 against "are late"."""
     out, current = [], []
     for sent in re.split(r"(?<=[.!?])\s+|\n+", reply):
-        named = [sp for sp in ships if any(i in sent for i in _ship_ids(sp))]
-        if named:
-            current = named
-        out.append((sent, current))
+        for clause in re.split(r"[;,]\s*|\s+(?:but|while|whereas|and)\s+", sent):
+            if not clause.strip():
+                continue
+            named = [sp for sp in ships if any(i in clause for i in _ship_ids(sp))]
+            if named:
+                current = named
+            out.append((clause, current))
     return out
 
 
@@ -282,8 +293,8 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
     else:
         for sent, named in _segments(reply, ships):
             if named:
-                for sp in named:
-                    errors += _shipment_checks(sent, sp, status_words=len(named) == 1)
+                for sp in named:   # a clause naming several shipments claims it for each of them
+                    errors += _shipment_checks(sent, sp)
             else:
                 # names no shipment yet: a stage claim must hold for at least one of them
                 per = [_shipment_checks(sent, sp, status_words=False) for sp in ships]

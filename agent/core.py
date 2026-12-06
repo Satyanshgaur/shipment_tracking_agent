@@ -100,17 +100,20 @@ class Agent:
 
         diags = [self.diags[r] for r in refs]
         if len(refs) == 1:
-            p = payload_mod.build(diags[0], self.store, audience)
+            p = payload_mod.build(diags[0], self.store, audience, contact.get("partner"))
         else:
             compact = not explicit or len(refs) > EXPLICIT_FULL_DETAIL
-            p = payload_mod.build_multi(diags, self.store, audience, compact=compact)
+            p = payload_mod.build_multi(diags, self.store, audience, compact=compact,
+                                        reader_partner=contact.get("partner"))
         if missing:
             p["not_found_ids"] = missing
 
         res = Result(reply="", route="answered", ref=refs[0], refs=refs, audience=audience, payload=p,
                      model=self.llm.describe())
         system = system_prompt(audience)
-        user = user_prompt(json.dumps(p, ensure_ascii=False, indent=1), message, contact["name"])
+        # compact JSON for multi-parcel payloads: indentation alone costs ~20% of the context
+        user = user_prompt(json.dumps(p, ensure_ascii=False, indent=None if "shipments" in p else 1),
+                           message, contact["name"])
         for _ in range(2):
             try:
                 out = self.llm.json(system, user, REPLY_SCHEMA, max_tokens=1200 + 300 * (len(refs) - 1))

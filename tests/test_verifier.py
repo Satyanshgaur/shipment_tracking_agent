@@ -136,7 +136,8 @@ def test_single_payload_accepts_ref_prefixed_evidence():
 def test_multi_evidence_by_ref():
     from agent.payload import evidence_ok
     p = _multi("+919800000002")
-    assert evidence_ok("XS1013.status", p) and evidence_ok("XS1016.hold", p)
+    assert evidence_ok("XS1013.status", p) and evidence_ok("XS1016.problem", p)
+    assert not evidence_ok("XS1016.hold", p)          # summaries carry the hold inside problem/action only
     assert not evidence_ok("XS1001.status", p)        # not this seller's shipment
 
 
@@ -165,3 +166,31 @@ def test_partner_fallback_quotes_the_partners_own_number(ref):
     p = P(ref, "partner")
     reply, _ = render(p)
     assert p["ids"]["awb"] in reply and p["ids"]["carrier_tracking"] in reply
+
+
+@pytest.mark.parametrize("phone", [ph for ph, c in STORE.contacts.items() if len(c["shipment_refs"]) > 1])
+def test_summary_fits_a_small_context(phone):
+    """A general question from the biggest account (19 shipments) must still fit an 8k-token context
+    with room for the reply. ~3.5 chars per token is a safe over-estimate for this JSON."""
+    import json
+    from agent.prompts import system_prompt
+    p = _multi(phone)
+    chars = len(system_prompt(p["audience"])) + len(json.dumps(p, ensure_ascii=False))
+    assert chars / 3.5 < 6000, (phone, chars)
+
+
+def test_late_is_checked_against_status():
+    # XS1010 will miss, XS1009 at risk: neither is late yet
+    assert not ok("XS1009 is late.", "XS1009").ok
+    assert not verify("XS1010 and XS1009 are late; we don't know the cause.",
+                      [{"text": "x", "evidence": ["XS1009.status"]}], _multi("+919900000001")).ok
+    v = verify("XS1013 is late, but XS1002 is on track; we don't know where XS1013 is.",
+               [{"text": "x", "evidence": ["XS1013.status"]}], _multi("+919800000002"))
+    assert v.ok, v.errors
+
+
+def test_partner_gets_only_its_own_action():
+    from agent.payload import build
+    d = DIAGS["XS1013"]                                   # FedEx holds it and must open a trace
+    assert build(d, STORE, "partner", "fedex")["action_for_reader"]
+    assert build(d, STORE, "partner", "airline")["action_for_reader"] is None

@@ -156,6 +156,14 @@ a role and their shipments. A message can name one shipment, several, or none ("
   problems first, with a pre-grouped `by_status` so "which ones are late?" is copied, not counted by the model.
 - The verifier splits a multi-parcel reply into sentences and checks each against the shipment it names (a
   sentence that names none belongs to the last one named), so facts can't leak between parcels.
+- A summary entry is deliberately small (no timeline): the biggest account here, a customs broker with 19
+  parcels, fits in ~4,000 tokens, half of what a laptop-sized model can take per request. Before this, a
+  15-parcel airline question overflowed the context and fell back to the template in 0.2 s. A test now keeps
+  every account under budget.
+- A partner only gets the partner action if it is the one that has to act: the airline asking about a parcel
+  FedEx now holds is not told to "open a trace".
+- "Late" means past the promised date. Calling an at-risk parcel late is rejected, and multi-parcel replies
+  are checked clause by clause ("XS1002 is on track, but XS1013 is late" checks each half).
 - A number that exists but isn't yours gets the *same* treatment as one that doesn't exist, so the agent can't
   be used to probe other people's parcels: alone, it gets a fixed "not found" reply; next to your own parcel,
   the reply answers yours and says it couldn't find the other.
