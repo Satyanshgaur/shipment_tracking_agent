@@ -1,5 +1,7 @@
 """Verifier + templates. No LLM: hand-written replies the verifier must catch or let through."""
 
+from datetime import datetime, timezone
+
 import pytest
 
 from agent.payload import build
@@ -7,7 +9,8 @@ from agent.templates import render
 from agent.verifier import verify
 from diagnosis import Store, diagnose_all
 
-STORE = Store.load()
+# Pinned clock: these tests assert literal dates ("20 Dec" must be rejected), so they need a fixed "now".
+STORE = Store.load(now=datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc))
 DIAGS = diagnose_all(STORE)
 
 
@@ -92,3 +95,46 @@ def test_allows(reply, ref, audience):
 def test_negation_is_scoped_to_the_clause(text, asserted):
     from agent.verifier import _asserted
     assert bool(_asserted(r"\bhas (arrived|reached)\b", text)) is asserted
+
+
+# ---- several shipments in one message ----
+
+def _multi(phone, compact=True):
+    from agent.payload import build_multi
+    c = STORE.contacts[phone]
+    return build_multi([DIAGS[r] for r in c["shipment_refs"]], STORE, c["role"], compact=compact)
+
+
+@pytest.mark.parametrize("phone", [ph for ph, c in STORE.contacts.items() if len(c["shipment_refs"]) > 1])
+@pytest.mark.parametrize("compact", [True, False])
+def test_multi_template_always_passes(phone, compact):
+    from agent.templates import render_any
+    p = _multi(phone, compact)
+    reply, claims = render_any(p)
+    v = verify(reply, claims, p)
+    assert v.ok, v.errors
+
+
+def test_multi_facts_are_checked_per_shipment():
+    p = _multi("+919800000002")   # Kerala Spice Co: XS1002 on track, XS1013 late, XS1016 held ...
+    ev = [{"text": "x", "evidence": ["XS1013.status"]}]
+    # true for XS1002, false for XS1013: must be caught when said about XS1013
+    assert not verify("XS1013 has been delivered.", ev, p).ok
+    assert not verify("XS1013 is on track. We don't know more yet.", ev, p).ok
+    # the following sentence inherits the shipment named before it
+    assert not verify("About XS1016: it is held at customs. It has cleared US customs.", ev, p).ok
+    ok = verify("XS1002 is on track. XS1013 is late; FedEx hasn't scanned it, we don't know where it is.", ev, p)
+    assert ok.ok, ok.errors
+
+
+def test_single_payload_accepts_ref_prefixed_evidence():
+    from agent.payload import evidence_ok
+    assert evidence_ok("XS1001.where_it_is.stage", P("XS1001"))
+    assert not evidence_ok("XS1002.status", P("XS1001"))
+
+
+def test_multi_evidence_by_ref():
+    from agent.payload import evidence_ok
+    p = _multi("+919800000002")
+    assert evidence_ok("XS1013.status", p) and evidence_ok("XS1016.hold", p)
+    assert not evidence_ok("XS1001.status", p)        # not this seller's shipment

@@ -1,11 +1,12 @@
 """Loads rules and mock partner data. Everything downstream works on a Store."""
 
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
 import yaml
+
+from .clock import clock_now
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -25,7 +26,7 @@ class Rules:
     def load(cls, path: Path = DATA / "rules.yaml") -> "Rules":
         raw = yaml.safe_load(path.read_text())
         stages = raw["stages"]
-        return cls(raw=raw, now=parse_utc(raw["now"]), stages=stages,
+        return cls(raw=raw, now=clock_now(), stages=stages,
                    stage_index={s["code"]: i for i, s in enumerate(stages)})
 
     def stage(self, code: str) -> dict:
@@ -48,21 +49,18 @@ class Store:
     alias: dict[str, str]            # any tracking id -> ref
 
     @classmethod
-    def load(cls, data_dir: Path = DATA, now: datetime | None = None) -> "Store":
-        rules = Rules.load(data_dir / "rules.yaml")
+    def load(cls, now: datetime | None = None) -> "Store":
+        """Mock partner data built against `now` (default: the live clock, see clock.py)."""
+        from data.gen import build
+
+        rules = Rules.load()
         if now is not None:
             rules.now = now
-        blob = json.loads((data_dir / "shipments.json").read_text())
+        blob = build(rules.now)
         shipments = {s["ref"]: s for s in blob["shipments"]}
         alias = {tid: s["ref"] for s in shipments.values() for tid in s["ids"].values()}
-        return cls(
-            rules=rules,
-            shipments=shipments,
-            events=blob["events"],
-            feeds=json.loads((data_dir / "feeds.json").read_text()),
-            contacts=json.loads((data_dir / "contacts.json").read_text()),
-            alias=alias,
-        )
+        return cls(rules=rules, shipments=shipments, events=blob["events"], feeds=blob["feeds"],
+                   contacts=blob["contacts"], alias=alias)
 
     def tracking_id_for(self, ref: str, feed: str) -> str:
         """The id a given partner knows this shipment by."""

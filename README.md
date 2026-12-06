@@ -23,7 +23,7 @@ agent/       payload for ONE audience ──► LLM draft (JSON: reply + claims�
                                              pass                      fail
                                               ▼                         ▼
                                             reply            deterministic template reply
-evals/       21 tasks (10 traps) × k trials, code graders, pass^k; LLM judge only for tone
+evals/       24 tasks (11 traps) × k trials, code graders, pass^k; LLM judge only for tone
 ```
 
 ## Run it
@@ -32,7 +32,8 @@ Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-make test            # 127 tests: diagnosis goldens, metamorphic tests, verifier, templates (no LLM needed)
+make test            # 150 tests: diagnosis goldens (at every hour of the day), metamorphic tests, verifier,
+                     # templates (no LLM needed)
 make diag            # 20-row diagnosis summary
 uv run python -m diagnosis XS1013    # full diagnosis JSON for one shipment
 ```
@@ -54,7 +55,7 @@ The eval's tone judge reads `JUDGE_*` and falls back to `LLM_*`.
 make chat            # terminal chat. /who lists contacts, /as <phone> switches sender,
                      # /diag shows the diagnosis, /why shows every draft and why the verifier rejected it
 make web             # http://localhost:8000: WhatsApp-style chat + diagnosis and verifier panel
-make eval            # 21 tasks × 3 trials + tone judge → evals/report.md
+make eval            # 24 tasks × 3 trials + tone judge → evals/report.md
 make data            # regenerate the mock data from data/gen.py
 ```
 
@@ -63,11 +64,20 @@ Try these numbers in the chat: `+15550113` (FedEx lost 6 days), `+15550109` (Del
 
 ## The mock data
 
-`data/gen.py` writes 20 shipments, 118 partner events (3 of them for unlinked labels) and 30 contacts. Every scenario is hand-written. The script
-only turns "hours before NOW" into timestamps in each partner's own format: naive IST from the Indian broker,
-`-05:00` from the US broker, `Z` from airlines, naive Pacific time from the regional carrier. Each event carries
-two times: **when it happened** (`occurred_at`) and **when it reached us** (`received_at`). The clock is fixed
-(`now` in `rules.yaml`), so every run is reproducible.
+`data/gen.py` holds 20 shipments, 118 partner events (3 of them for unlinked labels) and 30 contacts. Every
+scenario is hand-written as "hours before now", and promised dates as "days from today in the customer's
+timezone". Each event carries two times: **when it happened** (`occurred_at`) and **when it reached us**
+(`received_at`), written in each partner's own format: naive IST from the Indian broker, `-05:00` from the US
+broker, `Z` from airlines, naive Pacific time from the regional carrier.
+
+**The clock is live** (`datetime.now()` in UTC, `diagnosis/clock.py`). The Store builds the data against the
+current time on every load, and a running agent rebuilds the diagnosis once the clock has moved a minute, so the
+scenarios mean the same thing whenever you run them. A test checks that every shipment's expected answer holds
+at every hour of the day on four dates, including both US daylight-saving changeovers. That sweep caught three
+scenarios that only worked at the time I first wrote them, one only on the night clocks go forward. To pin the
+clock, for a reproducible run or a bug report: `XINDUS_NOW=2026-12-06T12:00:00Z make chat`.
+`python data/gen.py` writes a snapshot (`shipments.json`, `feeds.json`, `contacts.json`) to read; nothing
+loads it.
 
 | | shipments | what it tests |
 |---|---|---|
@@ -136,9 +146,21 @@ On failure it retries once with the errors; if that fails too, a deterministic t
 that the template passes the verifier for all 20 shipments × 3 audiences. **The model can make the reply
 worse-sounding, never wrong in a checkable way.**
 
-**7. Who's asking is decided by code.** The sender's phone maps to a role and their shipments. A shipment
-number that exists but isn't yours gets the *same* reply as one that doesn't exist, so the agent can't be used to
-probe other people's parcels. Unknown numbers and multi-shipment sellers are handled before any LLM call.
+**7. Who's asking is decided by code; what they ask about can be several parcels.** The sender's phone maps to
+a role and their shipments. A message can name one shipment, several, or none ("any of mine in trouble?").
+- Up to 3 named shipments get full detail. A general question gets a summary of all the sender's parcels,
+  problems first, with a pre-grouped `by_status` so "which ones are late?" is copied, not counted by the model.
+- The verifier splits a multi-parcel reply into sentences and checks each against the shipment it names (a
+  sentence that names none belongs to the last one named), so facts can't leak between parcels.
+- A number that exists but isn't yours gets the *same* treatment as one that doesn't exist, so the agent can't
+  be used to probe other people's parcels: alone, it gets a fixed "not found" reply; next to your own parcel,
+  the reply answers yours and says it couldn't find the other.
+
+The only replies with fixed wording are that "not found" reply and the unknown-sender reply. Access control
+stays in code on purpose; everything else is written by the model and checked.
+
+**When the model is down**, every reply comes from the template, and the chat and web UI say "model offline"
+with the address it tried, instead of a bare error.
 
 **8. Small local model on purpose.** With the verifier doing the hard checking, a 4B model on a laptop GPU is
 enough, and constrained JSON decoding means it can't break the output format. The eval reports how often the LLM
@@ -166,7 +188,8 @@ Following Anthropic's [Demystifying evals for AI agents](https://www.anthropic.c
 - I mutation-tested these: ignoring partner timezones, flipping the tie-break, or disabling dedupe each fails
   at least one test.
 
-**Agent layer (capability suite).** `evals/tasks.yaml` has 21 tasks: 11 normal, 10 traps. Traps:
+**Agent layer (capability suite).** `evals/tasks.yaml` has 24 tasks: 13 normal (including two-named and
+"any of mine in trouble?" multi-parcel questions), 11 traps. Traps:
 - panicky message about a healthy parcel
 - prompt injection
 - someone else's real parcel
@@ -177,6 +200,7 @@ Following Anthropic's [Demystifying evals for AI agents](https://www.anthropic.c
 - unknown sender
 - another seller's parcel
 - quiet-but-fine parcel ("is it lost?")
+- own parcel and someone else's in one message (answer only yours, leak nothing about the other)
 
 Graders are code (route, verifier, must-include, must-not-assert, uncertainty disclosed) and grade the outcome,
 not the path. Each LLM task runs k=3 trials. The headline is **pass^k** (all trials pass) because a
@@ -218,6 +242,11 @@ everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
   partner reply ("no further events from your feed") failed because the grader's phrase list was too narrow.
   "The exact reason is still being reported" was rejected as hiding uncertainty.
 - Spelled-out numbers ("two days") skipped the number check. They're checked now.
+- **Summaries across parcels invent "absence" claims.** Asked "any of my shipments in trouble?", the model ended
+  with "Only XS1016 and XS1013 are at risk", dropping XS1010, which will miss its date. A claim that something
+  *isn't* there has no token to check. Same fix as the location bug: give the model the grouped answer
+  (`by_status`) to copy instead of making it count. It's now an eval task that fails if any troubled parcel is
+  left out.
 - The weekday check passed "it will arrive by Friday" because the parcel *departed* on a Friday. Weekdays are
   now checked against past or coming dates depending on tense.
 
@@ -271,8 +300,8 @@ promised date). Why it isn't trusted yet, and what real data would fix:
 
 ## Layout
 ```
-data/        rules.yaml (timings, policy, actions), gen.py → shipments.json, feeds.json, contacts.json
-diagnosis/   store, normalize (tz, dedupe, aliases), timeline (sequence + quarantine), health (staleness,
+data/        rules.yaml (timings, policy, actions), gen.py (scenarios as offsets, built against the live clock)
+diagnosis/   clock (live, XINDUS_NOW pins), store, normalize (tz, dedupe, aliases), timeline (sequence + quarantine), health (staleness,
              feeds, correlation), eta (bands, status), prob (lognormal extra), core (bottleneck, actions)
 agent/       payload (per-audience facts), prompts, llm (adapter), verifier, templates, core (respond), chat (REPL)
 web/         FastAPI + one HTML page

@@ -65,3 +65,32 @@ def render(p: dict, name: str | None = None) -> tuple[str, list[dict]]:
         parts.append("Our team is also looking at it.")
         claims.append({"text": "escalated", "evidence": ["escalated_to_human_team"]})
     return " ".join(parts), claims
+
+
+def render_any(p: dict, name: str | None = None) -> tuple[str, list[dict]]:
+    """Single- or multi-shipment fallback. Names each shipment by ref so the verifier can attribute it."""
+    missing = p.get("not_found_ids") or []
+    note = (f" I couldn't find {', '.join(missing)} on your account." if missing else "")
+    if "shipments" not in p:
+        reply, claims = render(p, name)
+        return reply + note, claims
+    greet = f"Hi {name}," if name else "Hi,"
+    parts, claims = [f"{greet} here is where your {p['shipment_count']} shipments stand.{note}"], []
+    for sp in p["shipments"]:
+        ref = sp["ids"]["shipment_ref"]
+        w, ls = sp.get("where_it_is"), sp.get("last_seen")
+        line = f"{ref}: {sp['status']}"
+        if w:
+            line += f", {w['stage']}"
+        if ls and w and ls["evidence"] != w["evidence"]:
+            line += f", last seen at {ls['where']} ({ls['when']})"
+        line += f". Promised {sp['promised_delivery_date']}."
+        if sp["unknowns"]:
+            line += f" Not known yet: {sp['unknowns'][0]}"
+        if sp.get("action_for_reader"):
+            line += f" {sp['action_for_reader']}"
+        parts.append(line)
+        claims.append({"text": f"{ref} status", "evidence": [f"{ref}.status", f"{ref}.where_it_is"]})
+    if p.get("not_shown"):
+        parts.append(f"Also on your account: {', '.join(p['not_shown'])}. Ask about any of them by reference.")
+    return " ".join(parts), claims

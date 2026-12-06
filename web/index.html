@@ -81,8 +81,8 @@ const SAMPLES = ["Where is my parcel?", "Why isn't it moving?", "Can you promise
 let contacts = [];
 
 async function init() {
-  const meta = await (await fetch("/api/meta")).json();
-  $("#meta").textContent = `model ${meta.model} · clock fixed at ${fmt(meta.now)}`;
+  await refreshMeta();
+  setInterval(refreshMeta, 30000);
   contacts = await (await fetch("/api/contacts")).json();
   $("#contact").innerHTML = contacts.map(c =>
     `<option value="${c.phone}">${esc(c.name)} · ${c.role} · ${c.shipment_refs.slice(0, 3).join(", ")}${c.shipment_refs.length > 3 ? "…" : ""}</option>`).join("")
@@ -90,6 +90,12 @@ async function init() {
   $("#chips").innerHTML = SAMPLES.map(s => `<button type="button">${esc(s)}</button>`).join("");
   $("#chips").onclick = e => { if (e.target.tagName === "BUTTON") { $("#m").value = e.target.textContent; $("#f").requestSubmit(); } };
   $("#contact").onchange = () => { $("#log").innerHTML = ""; };
+}
+
+async function refreshMeta() {
+  const meta = await (await fetch("/api/meta")).json();
+  $("#meta").innerHTML = `model ${esc(meta.model)} · now ${fmt(meta.now)}` +
+    (meta.model_problem ? ` · <b style="color:var(--bad)">${esc(meta.model_problem)}</b>` : "");
 }
 
 function bubble(cls, html) {
@@ -107,8 +113,9 @@ $("#f").onsubmit = async e => {
     const r = await (await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone: $("#contact").value, message }) })).json();
     const tag = r.route === "answered" ? `<b class="ok">verified</b>` :
-                r.route === "fallback" ? `<b class="bad">template fallback</b>` : r.route;
-    wait.innerHTML = `${esc(r.reply)}<span class="tag">${tag} · ${r.latency_s}s${r.ref ? " · " + r.ref : ""}</span>`;
+                r.route === "fallback" ? `<b class="bad">template fallback${r.model_error ? " · model offline" : ""}</b>` : r.route;
+    wait.innerHTML = `${esc(r.reply)}<span class="tag">${tag} · ${r.latency_s}s${r.refs?.length ? " · " + r.refs.join(", ") : ""}</span>`;
+    if (r.model_error) refreshMeta();
     renderSide(r);
   } catch (err) { wait.textContent = "Error: " + err; }
   $("#send").disabled = false; $("#m").focus();
@@ -119,13 +126,21 @@ async function renderSide(r) {
       <b>Draft ${i + 1}: ${a.ok ? "passed" : a.error ? "error" : "rejected"}</b>
       ${a.draft ? `<div>${esc(a.draft.reply)}</div>` : ""}
       ${(a.errors || []).length ? `<ul>${a.errors.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      ${a.error ? `<div class="muted">${esc(a.error)}</div>` : ""}</div>`).join("") ||
+      ${a.error ? `<div>${esc(a.error)}</div>` : ""}</div>`).join("") ||
       `<p class="muted">No LLM call: route <code>${r.route}</code> is handled by code.</p>`;
   const claims = (r.claims || []).map(c => `<li>${esc(c.text)} <span class="muted">← ${c.evidence.map(esc).join(", ")}</span></li>`).join("");
   if (!r.ref) { $("#side").innerHTML = `<h3>Verifier</h3>${attempts}`; return; }
-  const d = await (await fetch("/api/diagnosis/" + r.ref)).json();
+  window._last = { r, attempts, claims };
+  showDiag(r.refs[0]);
+}
+
+async function showDiag(ref) {
+  const { r, attempts, claims } = window._last;
+  const tabs = r.refs.length > 1 ? `<div class="chips" style="padding:0 0 8px">${r.refs.map(x =>
+    `<button type="button" onclick="showDiag('${x}')" style="${x === ref ? "font-weight:700" : ""}">${x}</button>`).join("")}</div>` : "";
+  const d = await (await fetch("/api/diagnosis/" + ref)).json();
   const bn = d.bottleneck;
-  $("#side").innerHTML = `
+  $("#side").innerHTML = `${tabs}
     <h2>${d.ref} <span class="pill s-${d.status}">${d.status.replace("_", " ")}</span></h2>
     <div class="muted">${esc(d.scenario)}</div>
     <h3>Diagnosis (code, no LLM)</h3>

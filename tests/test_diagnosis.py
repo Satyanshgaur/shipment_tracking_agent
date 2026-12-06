@@ -4,7 +4,7 @@ This layer is plain code, so the bar is 100%."""
 
 import copy
 import random
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -12,20 +12,25 @@ import pytest
 import yaml
 
 from diagnosis import Store, diagnose_all
+from diagnosis.clock import clock_now
 from diagnosis.normalize import parse_partner_time
 
 GOLDEN = yaml.safe_load((Path(__file__).parent / "golden.yaml").read_text())
 RANK = {"on_track": 0, "at_risk": 1, "will_miss": 2, "late": 3}
 
 
+# One clock reading for the whole module: metamorphic tests compare two loads, which must share a "now".
+NOW = clock_now()
+
+
 @pytest.fixture(scope="module")
 def base():
-    store = Store.load()
+    store = Store.load(now=NOW)
     return store, diagnose_all(store)
 
 
 def fresh() -> Store:
-    return Store.load()
+    return Store.load(now=NOW)
 
 
 def projection(d) -> dict:
@@ -62,6 +67,19 @@ def test_golden(base, ref):
         assert len(d.duplicates_merged) == g["merged"]
     if "candidate" in g:
         assert d.relabel_candidate["tracking_id"] == g["candidate"]
+
+
+# The clock is live, so the scenarios must mean the same thing at any time of day, on any date,
+# including the nights US clocks change (a "day" is then 23 or 25 hours long).
+@pytest.mark.parametrize("day", ["2026-12-06", "2027-03-14", "2027-07-01", "2026-11-01"])
+def test_golden_holds_at_every_hour(day):
+    start = datetime.fromisoformat(day + "T00:30:00+00:00")
+    for h in range(24):
+        diags = diagnose_all(Store.load(now=start + timedelta(hours=h)), with_prob=False)
+        for ref, g in GOLDEN.items():
+            d = diags[ref]
+            assert (d.status, d.bottleneck.kind, d.stale.kind) == (g["status"], g["bottleneck"], g["stale"]), \
+                (day, h, ref)
 
 
 def test_backlog_cluster_excludes_parcel_with_own_reason(base):

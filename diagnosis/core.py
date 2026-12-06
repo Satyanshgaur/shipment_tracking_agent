@@ -20,7 +20,7 @@ def utc(dt: datetime | None) -> str:
     return f"{dt:%a %d %b %H:%M} UTC" if dt else "unknown"
 
 
-def diagnose_all(store: Store) -> dict[str, Diagnosis]:
+def diagnose_all(store: Store, with_prob: bool = True) -> dict[str, Diagnosis]:
     rules, now = store.rules, store.rules.now
     events, merged = dedupe(normalize(store), rules["dedupe_tolerance_minutes"])
     late_ids = late_events(events, rules)
@@ -50,7 +50,7 @@ def diagnose_all(store: Store) -> dict[str, Diagnosis]:
     backlog = node_backlog_alerts(backlog_in, rules)
 
     return {ref: finalize(store, ref, tls[ref], stales[ref], cands[ref], silent, backlog.get(ref),
-                          late_ids, merged_by_ref[ref])
+                          late_ids, merged_by_ref[ref], with_prob)
             for ref in store.shipments}
 
 
@@ -125,7 +125,8 @@ def pick_bottleneck(store, ref, tl, stale, cand, silent, backlog, conflict_ahead
     return Bottleneck(kind="none", category="none", evidence=[cur.event_id])
 
 
-def finalize(store: Store, ref: str, tl: Timeline, stale, cand, silent, backlog, late_ids, merged) -> Diagnosis:
+def finalize(store: Store, ref: str, tl: Timeline, stale, cand, silent, backlog, late_ids, merged,
+             with_prob: bool = True) -> Diagnosis:
     rules, now, s = store.rules, store.rules.now, store.shipments[ref]
     cur = tl.current
     idx = rules.stage_index
@@ -177,7 +178,9 @@ def finalize(store: Store, ref: str, tl: Timeline, stale, cand, silent, backlog,
                                             f"partner's normal delay; they were sorted by when they happened"))
 
     prob = None
-    if delivered:
+    if not with_prob:
+        pass
+    elif delivered:
         prob = 0.0
     elif status == "late":
         prob = 1.0

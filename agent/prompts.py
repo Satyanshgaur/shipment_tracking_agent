@@ -17,7 +17,14 @@ Rules:
    customs gave, a refund), say you don't have that information and say what you can share.
 8. "where_it_is" is the journey stage and where that stage began. "last_seen" is where the parcel was most
    recently recorded. To say where the parcel is now, use "last_seen", never the place the stage began.
-9. Keep it short: 2 to 5 sentences, plain text, no markdown, no lists.
+9. Keep it short: 2 to 5 sentences for one shipment, about 2 sentences per shipment when there are several.
+   Plain text, no markdown.
+10. If the DIAGNOSIS has a "shipments" list, the message is about several parcels. Answer what was asked:
+    for a general question, cover the ones with problems first. Always name a shipment by its reference
+    (e.g. XS1009) in the sentence where you talk about it, and never mix up facts between shipments.
+    Cite evidence as "<REF>.<field>" (e.g. "XS1009.status") or event ids. To say which or how many
+    shipments are late / at risk / on track, copy "by_status"; never count or group them yourself.
+11. If "not_found_ids" is set, say you couldn't find those numbers on their account, and nothing else about them.
 
 Output JSON:
 - "reply": the WhatsApp message.

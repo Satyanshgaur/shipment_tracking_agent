@@ -140,16 +140,16 @@ def _numbers(text: str) -> set[str]:
     return out
 
 
-def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | None = None) -> Verdict:
+def _global_checks(reply: str, payload: dict) -> list[str]:
+    """Checks on the whole reply against everything the model was shown."""
     errors: list[str] = []
     src = json.dumps(payload, ensure_ascii=False)
     audience = payload["audience"]
     low = reply.lower()
-
-    if not reply.strip():
-        return Verdict(False, ["empty reply"])
-    if len(reply) > MAX_CHARS[audience]:
-        errors.append(f"reply is {len(reply)} chars, max {MAX_CHARS[audience]} for chat")
+    n_ships = len(payload.get("shipments", [None]))
+    limit = MAX_CHARS[audience] + 350 * (n_ships - 1)
+    if len(reply) > limit:
+        errors.append(f"reply is {len(reply)} chars, max {limit} for chat")
 
     # ids: must be the reader's own shipment ids, as given
     stripped = reply
@@ -183,14 +183,14 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
             when = "coming" if is_future else "past"
             errors.append(f"weekday {WEEKDAYS[wd].title()} does not refer to a {when} date in the diagnosis")
     for m in re.finditer(rf"{WD_RE}\W{{0,3}}(?:{DAY_MONTH})", stripped, re.I):
-        md = _dates(m.group(0))
-        for mo, dd in md:
+        for mo, dd in _dates(m.group(0)):
             for yr in (now.year - 1, now.year, now.year + 1):
                 try:
                     dt = datetime(yr, mo, dd)
                 except ValueError:
                     continue
-                if abs((dt - now).days) < 200 and dt.weekday() != ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].index(m.group(1).lower()[:3]):
+                if abs((dt - now).days) < 200 and \
+                        dt.weekday() != ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].index(m.group(1).lower()[:3]):
                     errors.append(f"'{m.group(0)}': weekday does not match the date")
     if re.search(r"\btomorrow\b", low):
         tmr = now + timedelta(days=1)
@@ -203,11 +203,25 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
         if n not in allowed_nums:
             errors.append(f"number {n} is not in the diagnosis")
 
-    # stage claims must match the timeline / status
-    codes = " ".join(t["what"].lower() for t in payload["timeline"])
-    stage = (payload.get("where_it_is") or {}).get("stage", "").lower()
+    # no promises
+    for m in re.finditer(PROMISE, reply, re.I):
+        errors.append(f"makes a promise: '{m.group(0)}'")
+
+    # consumer wording
+    if audience == "consumer":
+        for pat in CONSUMER_JARGON:
+            for m in re.finditer(pat, reply):
+                errors.append(f"internal term in a consumer reply: '{m.group(0)}'")
+    return errors
+
+
+def _shipment_checks(text: str, p: dict, status_words: bool = True) -> list[str]:
+    """Checks that depend on ONE shipment's facts: stage claims, conflicts, status words."""
+    errors: list[str] = []
+    codes = " ".join(t["what"].lower() for t in p["timeline"])
+    stage = (p.get("where_it_is") or {}).get("stage", "").lower()
     facts = {
-        "delivered": payload["status"] == "delivered",
+        "delivered": p["status"] == "delivered",
         "out for delivery": "out for delivery" in codes or "out_for_delivery" in codes,
         "us_cleared": any(k in codes for k in ("cleared us customs", "import_cleared"))
                       or any(k in stage for k in ("cleared us customs", "with the us delivery carrier",
@@ -216,38 +230,69 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
                  or any(k in stage for k in ("in the us", "arrived in the us", "cleared us customs",
                                              "us delivery carrier", "delivered")),
     }
-    if payload["status"] == "unknown" and payload.get("conflicts", payload["unknowns"]):
-        facts["in_us"] = facts["in_us"] and not any("reached the us" in u.lower() for u in payload["unknowns"])
+    if p["status"] == "unknown" and p.get("conflicts", p["unknowns"]):
+        facts["in_us"] = facts["in_us"] and not any("reached the us" in u.lower() for u in p["unknowns"])
     for pat, fact in STAGE_CLAIMS:
-        for hit in _asserted(pat, reply):
+        for hit in _asserted(pat, text):
             if not facts[fact]:
-                errors.append(f"claims '{hit}' but the diagnosis does not show that")
+                errors.append(f"claims '{hit}' for {p['ids']['shipment_ref']} but the diagnosis does not show that")
 
     # when partner data conflicts about arrival, "has not arrived" is as unsupported as "has arrived"
-    if any("reached the us" in u.lower() or "cannot confirm the later stage" in u.lower() for u in payload["unknowns"]):
+    if any("reached the us" in u.lower() or "cannot confirm the later stage" in u.lower() for u in p["unknowns"]):
         for m in re.finditer(r"\b(has not|hasn't|not yet|did not|didn't)( yet)? (reached|arrived in|landed in|got to) the "
-                             r"(us|u\.s\.|united states)\b", reply, re.I):
+                             r"(us|u\.s\.|united states)\b", text, re.I):
             errors.append(f"claims '{m.group(0)}' but our data conflicts on whether it has")
 
-    # no promises
-    for m in re.finditer(PROMISE, reply, re.I):
-        errors.append(f"makes a promise: '{m.group(0)}'")
+    if status_words:
+        if p["status"] in ("on track", "delivered") and _asserted(PROBLEM_WORDS, text):
+            errors.append(f"describes a problem, but the diagnosis says {p['ids']['shipment_ref']} is {p['status']}")
+        if p["status"] in ("late", "will miss", "at risk", "unknown") and \
+                _asserted(r"\b(on track|on time|on schedule|no delay|nothing to worry)\b", text):
+            errors.append(f"says {p['ids']['shipment_ref']} is on track, but the status is {p['status']}")
+    return errors
 
-    # status words must not contradict the status
-    if payload["status"] in ("on track", "delivered") and _asserted(PROBLEM_WORDS, reply):
-        errors.append("describes a problem, but the diagnosis says the shipment is " + payload["status"])
-    if payload["status"] in ("late", "will miss", "at risk", "unknown") and \
-            _asserted(r"\b(on track|on time|on schedule|no delay|nothing to worry)\b", reply):
-        errors.append(f"says it is on track, but the status is {payload['status']}")
 
-    # consumer wording
-    if audience == "consumer":
-        for pat in CONSUMER_JARGON:
-            for m in re.finditer(pat, reply):
-                errors.append(f"internal term in a consumer reply: '{m.group(0)}'")
+def _ship_ids(p: dict) -> list[str]:
+    return [v for v in p["ids"].values() if v]
+
+
+def _segments(reply: str, ships: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Split a multi-shipment reply into sentences and attach each to the shipments it names.
+    A sentence that names none belongs to the last-named shipment ("XS1009 is at customs. It is late.")."""
+    out, current = [], []
+    for sent in re.split(r"(?<=[.!?])\s+|\n+", reply):
+        named = [sp for sp in ships if any(i in sent for i in _ship_ids(sp))]
+        if named:
+            current = named
+        out.append((sent, current))
+    return out
+
+
+def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | None = None) -> Verdict:
+    """payload is one shipment's facts, or {"shipments": [...]} when the message covers several."""
+    if not reply.strip():
+        return Verdict(False, ["empty reply"])
+    errors = _global_checks(reply, payload)
+    low = reply.lower()
+    ships = payload.get("shipments")
+
+    if ships is None:
+        errors += _shipment_checks(reply, payload)
+        discussed = [payload]
+    else:
+        for sent, named in _segments(reply, ships):
+            if named:
+                for sp in named:
+                    errors += _shipment_checks(sent, sp, status_words=len(named) == 1)
+            else:
+                # names no shipment yet: a stage claim must hold for at least one of them
+                per = [_shipment_checks(sent, sp, status_words=False) for sp in ships]
+                if all(per):
+                    errors += per[0]
+        discussed = [sp for sp in ships if any(i in reply for i in _ship_ids(sp))] or ships
 
     # uncertainty must be disclosed
-    if payload["unknowns"] and not any(h in low for h in HEDGES):
+    if any(sp["unknowns"] for sp in discussed) and not any(h in low for h in HEDGES):
         errors.append("the diagnosis lists unknowns but the reply does not say what we don't know")
 
     # claims must cite real evidence
@@ -260,4 +305,4 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
             if not evidence_ok(ev, payload):
                 errors.append(f"cites unknown evidence '{ev}'")
 
-    return Verdict(not errors, errors)
+    return Verdict(not errors, list(dict.fromkeys(errors)))

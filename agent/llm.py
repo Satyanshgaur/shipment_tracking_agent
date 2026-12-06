@@ -34,6 +34,17 @@ class LLM:
     def describe(self) -> str:
         return f"{self.provider}:{self.model}"
 
+    def ping(self) -> str | None:
+        """None if the model looks reachable, else a short reason (for the UI / chat banner)."""
+        if self.provider == "anthropic":
+            return None
+        try:
+            httpx.get(f"{self.base_url.rstrip('/')}/models", timeout=1.5,
+                      headers={"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})
+            return None
+        except httpx.HTTPError:
+            return f"model unreachable at {self.base_url}: replies will use the template until it is up"
+
     def json(self, system: str, user: str, schema: dict, max_tokens: int = 1200, temperature: float = 0.3) -> dict:
         """One call that must return a JSON object matching `schema`."""
         text = self._anthropic(system, user, schema, max_tokens) if self.provider == "anthropic" \

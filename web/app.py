@@ -30,11 +30,13 @@ def contacts():
 
 @app.get("/api/meta")
 def meta():
-    return {"model": agent.llm.describe(), "now": agent.store.rules.now.isoformat()}
+    agent.refresh()
+    return {"model": agent.llm.describe(), "model_problem": agent.llm.ping(), "now": agent.store.rules.now.isoformat()}
 
 
 @app.get("/api/diagnosis/{ref}")
 def diagnosis(ref: str):
+    agent.refresh()
     d = agent.diags.get(ref.upper())
     if d is None:
         raise HTTPException(404)
@@ -44,6 +46,7 @@ def diagnosis(ref: str):
 @app.post("/api/chat")
 def chat(body: ChatIn):
     r = agent.respond(body.phone, body.message)
-    return {"reply": r.reply, "route": r.route, "ref": r.ref, "audience": r.audience,
+    return {"reply": r.reply, "route": r.route, "ref": r.ref, "refs": r.refs, "audience": r.audience,
+            "model_error": r.model_error,
             "used_fallback": r.used_fallback, "attempts": r.attempts, "claims": r.claims,
             "latency_s": r.latency_s, "model": r.model}

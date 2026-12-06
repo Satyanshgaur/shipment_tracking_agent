@@ -217,6 +217,17 @@ def resolves(ref: str, payload: dict) -> bool:
 
 
 def evidence_ok(ref: str, payload: dict) -> bool:
+    if "shipments" in payload:
+        if resolves(ref, payload) or ref in payload:
+            return True
+        head, _, rest = ref.partition(".")
+        for sp in payload["shipments"]:
+            if head == sp["ids"]["shipment_ref"] and (not rest or evidence_ok(rest, sp)):
+                return True
+        return any(evidence_ok(ref, sp) for sp in payload["shipments"])
+    own = payload["ids"]["shipment_ref"] + "."
+    if ref.startswith(own):          # "XS1001.status" in a single-shipment payload
+        ref = ref[len(own):]
     if ref in evidence_keys(payload) or resolves(ref, payload) or ref in payload:
         return True
     # a nested key used on its own, e.g. "shipment_ref" or "days_left_before_disposal_risk"
@@ -234,3 +245,36 @@ def evidence_keys(payload: dict) -> set[str]:
         keys |= set(payload["problem"]["evidence"])
     keys |= {c["id"] for c in payload.get("conflicts", [])}
     return keys
+
+
+SEVERITY = ["late", "will miss", "at risk", "unknown", "on track", "delivered"]
+
+
+def build_multi(diags: list[Diagnosis], store: Store, audience: str, compact: bool, max_items: int = 10) -> dict:
+    """Facts for a message about several shipments. compact=True for a general question across all of the
+    sender's parcels: each shipment keeps its status, position, problem, action and unknowns but only the
+    last 3 timeline events, problems first. Shipments past max_items are listed by ref only."""
+    ships = [build(d, store, audience) for d in diags]
+    for sp in ships:
+        for k in ("audience", "now"):
+            sp.pop(k, None)
+        if compact:
+            sp["timeline"] = sp["timeline"][-3:]
+            sp.pop("feed_alerts", None)
+    if compact:
+        ships.sort(key=lambda sp: SEVERITY.index(sp["status"]))
+    shown, rest = ships[:max_items], ships[max_items:]
+    tz = tz_for(audience, diags[0])
+    now = diags[0].now
+    out = {
+        "audience": audience,
+        "now": f"{fmt_day(now, tz)} {now.astimezone(tz).year}, {now.astimezone(tz):%H:%M %Z}",
+        "shipment_count": len(ships),
+        # pre-grouped so "which ones are late?" / "only X is at risk" is copied, not counted by the model
+        "by_status": {st: [sp["ids"]["shipment_ref"] for sp in ships if sp["status"] == st]
+                      for st in SEVERITY if any(sp["status"] == st for sp in ships)},
+        "shipments": shown,
+    }
+    if rest:
+        out["not_shown"] = [sp["ids"]["shipment_ref"] for sp in rest]
+    return out

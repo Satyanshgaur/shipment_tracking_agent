@@ -2,8 +2,9 @@
 # All hour values are invented for the prototype. Treat them as assumptions to replace
 # with fitted values from historical data (see README, "Lognormal ETA").
 
-# Fixed clock for the whole prototype, so diagnosis, agent and evals are reproducible.
-now: "2026-12-06T12:00:00Z"
+# The clock is live (datetime.now, UTC). Set XINDUS_NOW=<ISO time> to pin it. The mock data is written
+# as "hours before now" and built against that clock on every load (data/gen.py), so the scenarios
+# mean the same thing whenever you run them.
 
 # Milestones in journey order. A leg is the time from one milestone to the next.
 # p50/p90: typical and slow-but-normal duration of the leg that STARTS at this milestone.

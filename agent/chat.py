@@ -5,6 +5,7 @@
 
 Commands: /who  list contacts   /as <phone>  switch sender   /diag [ref]  diagnosis summary
           /why  verifier log of the last reply   /quit
+The clock is live (XINDUS_NOW pins it).
 """
 
 import json
@@ -32,7 +33,10 @@ def main(argv: list[str]) -> None:
     agent = Agent()
     phone = argv[argv.index("--as") + 1] if "--as" in argv else "+15550113"
     last = None
-    print(f"{BOLD}Xindus shipment chat{RESET}  model={agent.llm.describe()}  (type /who, /as, /diag, /why, /quit)")
+    print(f"{BOLD}Xindus shipment chat{RESET}  model={agent.llm.describe()}  "
+          f"now={agent.store.rules.now:%a %d %b %H:%M} UTC  (type /who, /as, /diag, /why, /quit)")
+    if problem := agent.llm.ping():
+        print(f"{RED}warning: {problem}{RESET}")
     while True:
         c = agent.store.contacts.get(phone, {"role": "unknown", "name": "unknown sender"})
         try:
@@ -69,8 +73,13 @@ def main(argv: list[str]) -> None:
                 print(f"  claims: {json.dumps(last.claims)}")
             continue
         last = agent.respond(phone, msg)
-        tag = {"answered": GREEN + "verified", "fallback": RED + "template fallback"}.get(last.route, DIM + last.route)
-        print(f"\n{BOLD}Xindus{RESET} [{tag}{RESET}, {last.latency_s}s]: {last.reply}")
+        tag = {"answered": GREEN + "verified",
+               "fallback": RED + "template fallback" + (" (model offline)" if last.model_error else "")
+               }.get(last.route, DIM + last.route)
+        about = f", {', '.join(last.refs)}" if last.refs else ""
+        print(f"\n{BOLD}Xindus{RESET} [{tag}{RESET}, {last.latency_s}s{about}]: {last.reply}")
+        if last.model_error:
+            print(f"{RED}  {last.model_error}{RESET}")
 
 
 if __name__ == "__main__":
