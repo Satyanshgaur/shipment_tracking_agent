@@ -359,7 +359,7 @@ WHERE_Q = re.compile(r"\bwhere\b|\blocation\b|\bwhereabouts\b", re.I)
 REQUEST = re.compile(r"\b(please|could you|can you|kindly|we need you to|requesting|request that)\b|\?", re.I)
 
 
-def _completeness(reply: str, payload: dict, message: str) -> list[str]:
+def _completeness(reply: str, payload: dict, message: str, earlier: list[str] | None = None) -> list[str]:
     """What the reply must not leave out, derived from the diagnosis. The other checks catch false statements;
     these catch the omissions that kept failing evals: no location for "where is it?", a seller told about a
     hold but not what to pay or by when, a partner given no request, a summary that drops a late parcel."""
@@ -371,8 +371,9 @@ def _completeness(reply: str, payload: dict, message: str) -> list[str]:
         if message and WHERE_Q.search(message) and place and place not in low:
             errors.append(f"they asked where it is; say where it was last seen ({ls['where']})")
         action = payload.get("action_for_reader") or ""
-        if action and payload["audience"] in ("seller", "partner"):
-            said = _numbers(reply)
+        told_before = action and earlier and any(_numbers(action) <= _numbers(e) for e in earlier)
+        if action and payload["audience"] in ("seller", "partner") and not told_before:
+            said = _numbers(_strip_dates(reply))     # "Tue 8 Dec" must not count as "8 days"
             for token in re.findall(r"USD \d+(?:\.\d+)?|\d+(?:\.\d+)? days", action):
                 if not (_numbers(token) & said):          # "8.0 days" is satisfied by "8 days"
                     errors.append(f"leaves out part of the action they must take: '{token}'")
@@ -424,7 +425,7 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
             and not any(h in low for h in HEDGES):
         errors.append("the diagnosis lists unknowns but the reply does not say what we don't know")
 
-    errors += _completeness(reply, payload, message)
+    errors += _completeness(reply, payload, message, earlier)   # already told them the action: no need to repeat
 
     # a number that isn't on their account: say so plainly ("no information yet" hints that it exists)
     if payload.get("not_found_ids") and not re.search(r"\b(couldn't|could not|can't|cannot|unable to|didn't|did not)"

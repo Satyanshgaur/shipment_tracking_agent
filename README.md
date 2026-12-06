@@ -59,7 +59,8 @@ The eval's tone judge reads `JUDGE_*` and falls back to `LLM_*`.
 make chat            # terminal chat. /who lists contacts, /as <phone> switches sender,
                      # /diag shows the diagnosis, /why shows every draft and why the verifier rejected it
 make web             # http://localhost:8000: WhatsApp-style chat + diagnosis and verifier panel
-make eval            # 24 tasks × 3 trials + tone judge → evals/report.md
+make eval            # 24 tasks + 3 conversations × 3 trials + tone judge → evals/report.md (~25 min)
+uv run python -m evals.run --k 3 --only T05-seller-us-hold-duty,C03-seller-follow-ups   # just what changed
 make data            # regenerate the mock data from data/gen.py
 make notify          # send update messages to chats that asked "tell me when it moves"
 uv run python -m agent.notify --scan XS1009 EXPORT_CLEARED   # demo: a partner sends a new scan, the chat is told
@@ -258,31 +259,44 @@ customer-facing agent has to be consistent; pass@k sits next to it. Two scores a
 The LLM judge only grades tone, one dimension per call, with an "unknown" escape. It is **not calibrated
 yet**: `evals/to_label.yaml` is written for a human to label, and the next run reports judge–human agreement.
 
-**Results** (local Qwen3.5-4B Q4_K_M on an RTX 3050 laptop, live clock, k=3, full report in `evals/report.md`):
+**Results** (local Qwen3.5-4B Q4_K_M on an RTX 3050 laptop, live clock, k=3). Last full run, after the
+conversation changes and before the completeness checks below (`evals/report.md`):
 
 | metric | value |
 |---|---|
-| **system pass^k**: the reply the user gets, all 3 trials pass | **96%** (23/24 tasks) |
+| **system pass^k**: the reply the user gets, all 3 trials pass | **83%** (20/24 tasks) |
 | traps pass^k | **100%** (11/11) |
-| **LLM-only pass^k**: the model's own reply, no template rescue | **60%** (12/20 LLM tasks) |
-| LLM first draft passes the verifier | 55% |
-| drafts rescued by the retry / replaced by the template | 15/60 / 12/60 |
-| median latency per message | 15.6 s (multi-parcel summaries take 20–30 s) |
+| conversations: turns passing | **60/60** (2 of 3 conversations pass^k; C03 repeated itself) |
+| **LLM-only pass^k**: the model's own reply, no template rescue | **70%** |
+| LLM first draft passes the verifier | 72% |
+| drafts rescued by the retry / replaced by the template | 12/60 / 5/60 |
+| median latency per message | 7.2 s (was 15.6 s before the conversational prompt) |
 
-Read it this way: the 4B model gets a fully clean reply on its own 60% of the time. The verifier plus one retry
-lifts that, and the template covers the rest, so what customers see passes 96%.
+**Every one of the five failures was an omission, not a false statement.** The reply left out the one thing the
+reader needed:
+- "where is my package?" with no location
+- a seller told about a duty hold but not what to pay or by when
+- a message to USPS with no request in it
+- a summary that dropped a parcel that will miss its date
 
-The one failure in that run was **my template, not the model**: T11, a message to the US broker. When the
-model's draft failed, the template said "update on XS1017", but the broker knows the parcel by its airway bill,
-which the template never quoted. Fixed (partner templates now quote the AWB and carrier tracking, with a test for
-all 20 shipments), and a targeted rerun of T11 passed 5/5, three of them through the template.
+The verifier only checked what a reply *says*, and prompting didn't fix it. So the important omissions are now
+checked in code, derived from the diagnosis:
+- a "where" question must get where the parcel was last seen
+- a seller or partner reply must carry the action's amount, deadline and request, unless it was already given
+  in the conversation
+- a summary that names one late parcel must name all of them
 
-Earlier runs had one real model failure of the same kind each time: a partner or seller message that drops the
-request itself (no "please open a trace", no "pay the duty, 8 days left"). The verifier can't see a missing
-request, so this is the gap the entailment check below is for.
+A rejected draft gets one retry with the reason, then the template. **Targeted rerun of the five failed items
+after the fix: all pass 3/3** (5 of 12 single-message replies through the template, which is the checks
+working). The full suite was not rerun after this last change; `make eval` does that in ~25 minutes.
 
-The most common rejection (27×) is a draft hiding what we don't know. The tone judge passed almost
-everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
+Two bugs the reruns exposed, both mine:
+- The completeness rule made a seller's follow-up repeat the instructions from the turn before. Fixed: an action
+  already given in the conversation needn't be repeated.
+- The deadline check found the "8" of "8 days left" inside the date "Tue 8 Dec". Fixed: dates are stripped
+  before comparing numbers, the same trap as the number check earlier.
+
+The tone judge passed almost everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
 
 **Things I found by reading transcripts, not scores** (the article's main advice):
 - **A 100% score was hiding two wrong locations.** "Your parcel is at Mumbai airport waiting to board" (it had

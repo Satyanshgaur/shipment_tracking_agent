@@ -130,12 +130,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--judge", action="store_true")
-    ap.add_argument("--only")
+    ap.add_argument("--only", help="comma-separated task / conversation ids to rerun")
     args = ap.parse_args()
 
     tasks = yaml.safe_load((HERE / "tasks.yaml").read_text())
     if args.only:
-        tasks = [t for t in tasks if t["id"] == args.only]
+        only = set(args.only.split(","))
+        tasks = [t for t in tasks if t["id"] in only]
     agent = Agent(store=Store.load(live=False))   # live clock, but never demo-injected events
     judge_llm = LLM.from_env("JUDGE") if args.judge else None
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -173,7 +174,7 @@ def main() -> None:
 
     convos = yaml.safe_load((HERE / "conversations.yaml").read_text())
     if args.only:
-        convos = [c for c in convos if c["id"] == args.only]
+        convos = [c for c in convos if c["id"] in only]
     convo_rows = []
     for c in convos:
         trials = []

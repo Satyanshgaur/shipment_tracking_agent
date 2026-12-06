@@ -163,6 +163,8 @@ def test_where_question_needs_the_last_seen_place():
 def test_seller_hold_reply_needs_amount_and_deadline():
     p, ev = P("XS1015", "seller"), [{"text": "x", "evidence": ["status"]}]
     assert not verify("XS1015 is held at JFK for duty of USD 38.40. We don't know how long customs takes.", ev, p).ok
+    assert not verify("XS1015 is held for duty of USD 38.40 and will miss Tue 8 Dec. We don't know how long customs "
+                      "takes.", ev, p).ok                      # the 8 in the date is not "8 days left"
     assert verify("XS1015 is held for duty of USD 38.40; please pay it in the seller panel, 8 days are left. "
                   "We don't know how long customs takes.", ev, p).ok
 
@@ -173,3 +175,12 @@ def test_summary_that_names_a_late_parcel_must_name_all_of_them():
     m = build_multi([DIAGS[r] for r in c["shipment_refs"]], STORE, "seller", compact=True)
     ev = [{"text": "x", "evidence": ["by_status"]}]
     assert not verify("XS1013 and XS1016 are late; we don't know when they'll move.", ev, m).ok
+
+
+
+def test_action_given_earlier_need_not_be_repeated():
+    p, ev = P("XS1015", "seller"), [{"text": "x", "evidence": ["status"]}]
+    earlier = ["XS1015 is held for duty of USD 38.40; please pay it in the seller panel, 8 days are left. "
+               "We don't know how long customs takes."]
+    assert verify("Customs normally releases it soon after the duty is paid, but we don't know exactly when.",
+                  ev, p, earlier=earlier).ok
