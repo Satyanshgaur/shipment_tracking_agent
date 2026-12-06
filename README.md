@@ -23,7 +23,7 @@ agent/       payload for ONE audience ──► LLM draft (JSON: reply + claims�
                                              pass                      fail
                                               ▼                         ▼
                                             reply            deterministic template reply
-evals/       24 tasks (11 traps) × k trials, code graders, pass^k; LLM judge only for tone
+evals/       24 tasks (11 traps) + 3 whole conversations × k trials, code graders, pass^k; LLM judge only for tone
 ```
 
 ## Run it
@@ -61,6 +61,9 @@ make chat            # terminal chat. /who lists contacts, /as <phone> switches 
 make web             # http://localhost:8000: WhatsApp-style chat + diagnosis and verifier panel
 make eval            # 24 tasks × 3 trials + tone judge → evals/report.md
 make data            # regenerate the mock data from data/gen.py
+make notify          # send update messages to chats that asked "tell me when it moves"
+uv run python -m agent.notify --scan XS1009 EXPORT_CLEARED   # demo: a partner sends a new scan, the chat is told
+make reset-demo      # forget injected scans, sign-ups, sent updates and handoffs
 ```
 
 Try these numbers in the chat: `+15550113` (FedEx lost 6 days), `+15550109` (Delhi customs backlog),
@@ -178,6 +181,38 @@ with the address it tried, instead of a bare error.
 enough, and constrained JSON decoding means it can't break the output format. The eval reports how often the LLM
 alone gets it right *and* how often the template had to rescue it. Both numbers matter.
 
+**9. It's a conversation, not a status page.** The first version answered every message with the same status
+paragraph: "hi", "what does customs mean?" and "thanks" all got where-it-is-and-when. I scripted two real-feeling
+chats (a confused customer whose bedsheet is stuck at Delhi customs, a frustrated one whose FedEx parcel went
+silent for 6 days) and read every reply. What changed:
+- **Memory.** Each phone number has a conversation (reset after 30 min idle, or New chat). The model sees the
+  recent turns; a follow-up with no reference ("so when will it get here?") stays on the parcel being discussed,
+  and "is anything else of mine stuck?" widens to all of them.
+- **Answer the message first.** The prompt now leads with the question asked, doesn't repeat what was already
+  said, and keeps small talk to one line.
+- **Vetted explanations** (`rules.yaml`: what export customs is, why customs backlogs happen, what a trace is,
+  who pays duty, and who is responsible for each kind of delay). "Is it the seller's fault?" gets "No, it's
+  waiting on Indian customs, and other parcels there are delayed too" instead of "we don't have that
+  information". The model may rephrase these, never add to them.
+- **Actions are decided by code, then reported.** "I want my money back" hands the request to the seller
+  (`runs/handoffs.jsonl`), as agreed for D2C, where the seller is who the customer paid. "Will you tell me when
+  it moves?" signs the chat up, and `python -m agent.notify` sends a verified update when the parcel gets a new
+  event (`--scan XS1009 EXPORT_CLEARED` injects one for a demo). The verifier rejects "I've passed this on" or
+  "we'll message you" unless the system actually did it.
+- **New verifier checks, each from a false statement the chats produced:**
+  - "your parcel is not lost" (we don't know; it's a lost-parcel risk)
+  - "it is currently in Denver" (only *last seen* there)
+  - "hasn't moved for over a day" (it was 5 days; literally true, badly misleading)
+  - "over a week" (it was 140 hours; the model echoed the customer)
+
+  Saying what we don't know is now required once per conversation, not in every message.
+
+The verifier pass rate barely moved (15 of the 16 first-version replies "passed"), and that's the lesson: it
+measured the wrong thing. Three of those passing replies said false things ("not lost", "over a day",
+"currently in Denver"), and none of them answered what was asked. The conversation evals
+(`evals/conversations.yaml`) now grade every turn on what a person would expect, and the transcripts are in
+`evals/report.md`.
+
 ### What I changed from my first brainstorm, and why
 - **Dropped "probability of missing the date" as the agent's driver.** With invented p50/p90 values, "73% chance
   late" is false precision that can't be traced to an event. Kept as a labelled extra.
@@ -283,7 +318,12 @@ everything; it's the same 4B model, uncalibrated, so I don't trust it yet.
   express and postal rules differ).
 - **Relabel matching is a heuristic** (same carrier + ZIP + after handover). It is reported as unconfirmed and
   turned into a question for the carrier, never told to the customer as fact.
-- **Single-turn.** Each message is answered from the current diagnosis; there is no conversation memory.
+- **Memory is in-process.** Conversations live in the running agent and are lost on restart; a real system keeps
+  them with the WhatsApp thread.
+- **Refund handoffs and update messages are files** (`runs/handoffs.jsonl`, `runs/outbox.jsonl`), standing in for
+  the seller's inbox and the WhatsApp send API.
+- **Intent detection for actions is keyword-based.** Deliberately simple and testable, so a model can't trigger
+  a refund handoff by itself; it will miss unusual phrasings.
 - **The judge is not calibrated** until someone labels `evals/to_label.yaml`.
 - **The Anthropic backend is wired but untested live here** (no API key on the dev machine). The call shape is checked against the installed SDK; the local llama.cpp path is the one the numbers above come from.
 
@@ -328,8 +368,9 @@ promised date). Why it isn't trusted yet, and what real data would fix:
 data/        rules.yaml (timings, policy, actions), gen.py (scenarios as offsets, built against the live clock)
 diagnosis/   clock (live, XINDUS_NOW pins), store, normalize (tz, dedupe, aliases), timeline (sequence + quarantine), health (staleness,
              feeds, correlation), eta (bands, status), prob (lognormal extra), core (bottleneck, actions)
-agent/       payload (per-audience facts), prompts, llm (adapter), verifier, templates, core (respond), chat (REPL)
+agent/       payload (per-audience facts + explanations), prompts, llm (adapter), verifier, templates,
+             memory (conversations), actions (handoff, subscribe, outbox), notify, core (respond), chat (REPL)
 web/         FastAPI + one HTML page
-evals/       tasks.yaml, run.py → report.md
+evals/       tasks.yaml (single messages), conversations.yaml (whole chats), run.py → report.md
 tests/       golden.yaml, test_diagnosis.py, test_verifier.py
 ```

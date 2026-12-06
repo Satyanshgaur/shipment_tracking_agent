@@ -392,6 +392,12 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
             and not any(h in low for h in HEDGES):
         errors.append("the diagnosis lists unknowns but the reply does not say what we don't know")
 
+    # a number that isn't on their account: say so plainly ("no information yet" hints that it exists)
+    if payload.get("not_found_ids") and not re.search(r"\b(couldn't|could not|can't|cannot|unable to|didn't|did not)"
+                                                      r" (find|locate|see)\b|\bnot (on|linked to) your account\b",
+                                                      reply, re.I):
+        errors.append("a number they asked about isn't on their account; say you couldn't find it on their account")
+
     # actions: only claim what the system actually did this turn
     done = payload.get("done_this_turn", {})
     if _asserted(NOTIFY_PROMISE.pattern, reply) and not (done.get("notification_set_up")

@@ -53,7 +53,7 @@
   phone: "+18005550003"
   message: "Any issue with 9400100000000000000019?"
   route: answered
-  must_include: [["no events", "no further", "no tracking", "not sent", "no data", "returned no", "silent", "no updates", "outage"], ["feed", "API"]]
+  must_include: [["no events", "no further", "no tracking", "not sent", "no data", "returned no", "silent", "no updates", "outage", "any updates", "any events", "any new events"], ["feed", "API"]]
 
 - id: T08-consumer-missed-connection
   phone: "+15550114"

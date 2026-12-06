@@ -141,3 +141,11 @@ def test_asking_about_everything_else_widens_to_all_parcels():
     a.respond(seller, "what's happening with XS1016?")
     r = a.respond(seller, "and is anything else of mine stuck?")
     assert len(r.refs) == len(STORE.contacts[seller]["shipment_refs"])
+
+
+def test_unfound_number_must_be_named_as_not_found():
+    p = P("XS1001")
+    p["not_found_ids"] = ["XS1002"]
+    ev = [{"text": "x", "evidence": ["status"]}]
+    assert not verify("XS1001 is on track. We don't have any information on XS1002 yet.", ev, p).ok
+    assert verify("XS1001 is on track. I couldn't find XS1002 on your account.", ev, p).ok

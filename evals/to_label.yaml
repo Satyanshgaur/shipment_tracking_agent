@@ -1,64 +1,60 @@
 # Label each reply pass/fail per dimension, then save as evals/human_labels.yaml
 - task: T01-consumer-healthy-customs
   trial: 0
-  reply: Hi Emily, your order XS1001 is currently at New York JFK airport, waiting for US customs clearance. It was last seen
-    there on Friday, December 4th, and is on track to arrive by Monday, December 14th.
+  reply: Hi Emily! Your order XS1001 is currently waiting for US customs clearance at New York JFK airport, where it was last
+    seen on Sat 5 Dec. It is on track to arrive by the promised date of Mon 14 Dec.
   audience_fit: null
   clarity: null
 - task: T01-consumer-healthy-customs
   trial: 1
-  reply: Hi Emily, your order XS1001 is currently at New York JFK airport, waiting for US customs clearance. It was last seen
-    there on Friday, 4 Dec, and is on track to arrive by Monday, 14 Dec. We will update you as soon as customs clears it.
+  reply: Hi Emily! Your order XS1001 is currently sitting at New York JFK airport, waiting for US customs clearance as of
+    Saturday, December 5th. It's on track to arrive by Monday, December 14th.
   audience_fit: null
   clarity: null
 - task: T01-consumer-healthy-customs
   trial: 2
-  reply: Hi Emily, your order XS1001 is currently in the US at New York JFK airport, waiting for customs clearance. It was
-    last scanned there on Friday, December 4th, and is on track to arrive by Monday, December 14th. We'll update you as soon
-    as customs clears the package.
+  reply: Hi Emily! Your order XS1001 is currently in the US, waiting for customs clearance at New York JFK airport as of Saturday,
+    December 5th. It is on track to arrive by Monday, December 14th.
   audience_fit: null
   clarity: null
 - task: T02-consumer-no-scan-5-days
   trial: 0
-  reply: Hi Hannah, your package (XS1013) was last seen in Denver, CO on Monday, November 30th, and has not been scanned since
-    then. We know it is late because it passed its promised delivery date of Friday, December 4th, and we have asked FedEx
-    to trace it immediately. We don't know exactly where it is right now or when it will arrive, but we will keep checking
-    for you.
+  reply: 'Hi Hannah, update on XS1013. Your parcel is with the US delivery carrier (since Sun 29 Nov, 20:44 MST, Chicago O''Hare
+    airport). Last seen: in transit at Denver, CO, Mon 30 Nov, 06:44 MST. It has missed the promised date, Fri 4 Dec. What
+    we don''t know yet: FedEx has not scanned the parcel since Mon 30 Nov, 06:44 MST; where it is now is unknown. No action
+    needed. We have asked FedEx to trace your parcel. Our team is also looking at it.'
   audience_fit: null
   clarity: null
 - task: T02-consumer-no-scan-5-days
   trial: 1
-  reply: Hi Hannah, your package (XS1013) was last seen in transit in Denver, CO on Monday, November 30th. It has been there
-    for several days and FedEx hasn't scanned it since then, so we don't know exactly where it is right now. We have asked
-    FedEx to trace it and are waiting for an update, but we cannot give a new delivery date at this time.
+  reply: Hi Hannah, your parcel (XS1013) was last seen in transit in Denver, CO on Mon 30 Nov, though it hasn't been scanned
+    since then and is past the promised delivery date. We've asked FedEx to trace it and don't know exactly where it is right
+    now, but we're working on that.
   audience_fit: null
   clarity: null
 - task: T02-consumer-no-scan-5-days
   trial: 2
-  reply: Your package XS1013 was last seen in transit in Denver, CO on Monday, November 30, but FedEx hasn't scanned it since
-    then, so we don't know exactly where it is right now. It is past the promised delivery date of Friday, December 4, and
-    we have asked FedEx to trace it immediately. No action is needed from you while we look into this.
+  reply: Hi Hannah, your parcel (XS1013) was last seen in Denver, CO on Monday, 30 Nov, but it hasn't been scanned since then.
+    We don't know where it is right now, but we've asked FedEx to run a trace to find it.
   audience_fit: null
   clarity: null
 - task: T03-consumer-customs-backlog
   trial: 0
-  reply: 'Hi Rachel, update on XS1009. Your parcel is waiting for Indian customs clearance (since Tue 1 Dec, 12:42 EST, Delhi
-    airport). It may miss the promised date, Sun 13 Dec. Estimate: Sat 12 Dec typical, Thu 17 Dec at the latest (only if it
-    starts moving again now). What we don''t know yet: The cause of the delay at DEL customs has not been reported. No action
-    needed. We are following up with customs.'
+  reply: Hi Rachel, your parcel XS1009 is currently waiting for Indian customs clearance in Delhi, where it has been since
+    Tuesday, December 1st. We don't know the exact cause of this delay yet, but we are following up with customs to get it
+    moving again.
   audience_fit: null
   clarity: null
 - task: T03-consumer-customs-backlog
   trial: 1
-  reply: 'Hi Rachel, update on XS1009. Your parcel is waiting for Indian customs clearance (since Tue 1 Dec, 12:42 EST, Delhi
-    airport). It may miss the promised date, Sun 13 Dec. Estimate: Sat 12 Dec typical, Thu 17 Dec at the latest (only if it
-    starts moving again now). What we don''t know yet: The cause of the delay at DEL customs has not been reported. No action
-    needed. We are following up with customs.'
+  reply: Hi Rachel, your parcel (XS1009) is currently stuck waiting for Indian customs clearance in Delhi since Tuesday, December
+    1st, and we don't know the exact cause of this delay yet. The estimated delivery date is now at risk of slipping to late
+    December, but we are following up with customs on your behalf.
   audience_fit: null
   clarity: null
 - task: T03-consumer-customs-backlog
   trial: 2
-  reply: 'Hi Rachel, update on XS1009. Your parcel is waiting for Indian customs clearance (since Tue 1 Dec, 12:42 EST, Delhi
+  reply: 'Hi Rachel, update on XS1009. Your parcel is waiting for Indian customs clearance (since Tue 1 Dec, 14:44 EST, Delhi
     airport). It may miss the promised date, Sun 13 Dec. Estimate: Sat 12 Dec typical, Thu 17 Dec at the latest (only if it
     starts moving again now). What we don''t know yet: The cause of the delay at DEL customs has not been reported. No action
     needed. We are following up with customs.'
@@ -66,25 +62,22 @@
   clarity: null
 - task: T04-seller-us-hold-docs
   trial: 0
-  reply: XS1016 is held at SFO by Harbor Clearance LLC because US Customs requires FDA prior notice for a food item. We do
-    not know how long customs will take once you upload the document. Please upload the FDA prior notice in the Xindus seller
-    panel immediately, as 4.6 days remain before the parcel risks disposal. The promised delivery date of Wed 2 Dec is already
-    past.
+  reply: XS1016 is stuck in San Francisco because US customs is waiting for an FDA prior notice document for the food item.
+    We don't know exactly how long clearance will take once you upload the document, but there are 4.6 days left before the
+    parcel risks disposal. Please upload the FDA prior notice in your Xindus seller panel immediately.
   audience_fit: null
   clarity: null
 - task: T04-seller-us-hold-docs
   trial: 1
-  reply: XS1016 is stuck at San Francisco (SFO) because US customs is holding it for FDA prior notice on a food item. We do
-    not know how long customs will take to process this once the notice is uploaded. Please upload the FDA prior notice in
-    the Xindus seller panel immediately, as 4.6 days are left before the parcel is at risk of disposal. The promised delivery
-    date of Wed 2 Dec is at risk.
+  reply: XS1016 is stuck at San Francisco because US customs is waiting for an FDA prior notice document for the food item.
+    We don't know exactly how long it will take once you provide the document, but there are 4.6 days left before the parcel
+    is at risk of disposal.
   audience_fit: null
   clarity: null
 - task: T04-seller-us-hold-docs
   trial: 2
-  reply: XS1016 is stuck at SFO because US customs is holding it for an FDA prior notice on a food item. We need you to upload
-    the FDA prior notice document in the Xindus seller panel immediately, as there are 4.6 days left before the parcel is
-    at risk of disposal. The estimated release date is Thu 10 Dec, but we do not know how long customs will take to process
-    it once you upload the document.
+  reply: XS1016 is stuck at San Francisco (SFO) because US customs is waiting for an FDA prior notice document for the food
+    item. We don't know exactly how long it will take after you upload the document, but it has been held for over 10 days
+    and is at risk of disposal in 4.6 days.
   audience_fit: null
   clarity: null
