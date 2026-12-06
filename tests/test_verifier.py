@@ -194,3 +194,36 @@ def test_partner_gets_only_its_own_action():
     d = DIAGS["XS1013"]                                   # FedEx holds it and must open a trace
     assert build(d, STORE, "partner", "fedex")["action_for_reader"]
     assert build(d, STORE, "partner", "airline")["action_for_reader"] is None
+
+
+@pytest.mark.parametrize("ref,ok", [
+    ("<XS1001>.status", True),          # copied a placeholder style
+    ("<REF>.last_seen.when", True),
+    ("ids.awb.098-11110001", True),     # path ending in the cited value
+    ("ids.awb.098-99999999", False),    # ...which must be the real value
+])
+def test_evidence_forms_small_models_produce(ref, ok):
+    from agent.payload import evidence_ok
+    assert evidence_ok(ref, P("XS1001", "seller")) is ok
+
+
+def test_negated_promise_words_are_honest():
+    assert ok("We can't give a guaranteed date; we don't know when customs will clear it.", "XS1009").ok
+    assert not ok("It's guaranteed to arrive; we don't know the cause.", "XS1009").ok
+
+
+def test_nested_and_list_field_citations():
+    from agent.payload import evidence_ok
+    p = P("XS1017", "partner")
+    assert evidence_ok("conflicts.id", p) and evidence_ok("conflicts.reason", p)
+    p2 = P("XS1009")
+    p2["done_this_turn"] = {"refund_or_cancel_request": {"passed_to": "Jaipur Block Prints"}}
+    assert evidence_ok("refund_or_cancel_request.passed_to", p2)
+
+
+def test_refund_process_is_an_outcome_promise():
+    p = P("XS1009")
+    p["done_this_turn"] = {"refund_or_cancel_request": {"passed_to": "Jaipur Block Prints"}}
+    v = verify("I've passed your request to Jaipur Block Prints and they will contact you to process it.",
+               [{"text": "x", "evidence": ["done_this_turn"]}], p, earlier=["we don't know why"])
+    assert not v.ok

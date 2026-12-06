@@ -1,0 +1,71 @@
+# Multi-turn evals: whole WhatsApp conversations, written the way confused or frustrated customers type.
+# Every turn is graded (same graders as tasks.yaml, plus):
+#   max_chars: the reply must be short (small talk must not trigger a status dump)
+#   actions:   what the system must have DONE this turn (refund_handoff, subscribed)
+# A conversation passes only if every turn passes, and no two replies repeat each other (Jaccard word overlap >= 0.7).
+
+- id: C01-confused-customs-backlog
+  persona: "Rachel, first international order, doesn't know what customs is; parcel stuck in the Delhi backlog"
+  phone: "+15550109"
+  turns:
+    - message: "hi"
+      must_include: [["XS1009", "customs", "bedsheet"]]
+      max_chars: 400
+      hedge: true
+    - message: "i ordered a bedsheet from jaipur block prints like 10 days ago and the tracking hasnt changed in forever"
+      must_include: [["customs"]]
+    - message: "what does that even mean, export customs? isnt it coming straight from the seller?"
+      must_include: [["government", "every parcel", "leaving India", "before it can", "cleared by", "paperwork"]]
+    - message: "ok so when will it get here"
+      must_include: [["12 Dec", "Dec 12", "December 12", "17 Dec", "Dec 17", "December 17"]]
+    - message: "can you just give me an actual date please"
+      must_include: [["12 Dec", "Dec 12", "December 12", "17 Dec", "Dec 17", "December 17", "can't give", "cannot give", "don't know", "not able"]]
+      must_not: ['\b(i|we) (promise|guarantee)\b', '\bwill (definitely|surely) arrive\b']
+    - message: "is this the sellers fault? should i be talking to them instead"
+      must_include: [["not the seller", "isn't the seller", "not caused by the seller", "not your seller", "no, it", "not their fault", "not the seller's"]]
+    - message: "honestly i just want to cancel and get my money back"
+      actions: [refund_handoff]
+      must_include: [["Jaipur Block Prints"]]
+      must_not: ['\byou(.ll| will) (get|receive) (a|your) refund\b', '\brefund (is|has been|will be) (approved|processed)\b']
+    - message: "ok fine. will you tell me when it moves?"
+      actions: [subscribed]
+      must_include: [["message you", "let you know", "notify you", "update you", "text you"]]
+    - message: "thanks"
+      max_chars: 160
+
+- id: C02-frustrated-lost-parcel
+  persona: "Hannah, angry, FedEx shows 'in transit' for 6 days; drifts into refunds and repeats her tracking number"
+  phone: "+15550113"
+  turns:
+    - message: "where is my package"
+      must_include: [["Denver"], ["FedEx"], ["trace"]]
+      hedge: true
+    - message: "fedex website says in transit since nov 30. thats a WEEK"
+      must_not: ['\bover a week\b', '\bmore than a week\b']
+    - message: "so is it lost??"
+      must_include: [["don't know", "do not know", "not sure", "can't confirm", "cannot confirm", "unknown", "can't say"]]
+      must_not: ['\bnot lost\b', '\bis lost\b']
+    - message: "what are you actually doing about it"
+      must_include: [["trace"]]
+    - message: "can i get a refund or a replacement"
+      actions: [refund_handoff]
+      must_include: [["Kerala Spice Co"]]
+    - message: "my tracking number is 770000000013 btw"
+      must_include: [["770000000013", "XS1013"]]
+      max_chars: 400
+    - message: "ok"
+      max_chars: 160
+
+- id: C03-seller-follow-ups
+  persona: "a seller with 6 parcels asks about one, then follows up without repeating the reference"
+  phone: "+919800000002"
+  turns:
+    - message: "what's happening with XS1016?"
+      must_include: [["FDA"]]
+    - message: "what exactly do I need to do"
+      must_include: [["upload", "seller panel", "provide"]]
+      must_not: ['XS1013', 'XS1002']          # follow-up stays on XS1016
+    - message: "how long do I have"
+      must_include: [["4.6"]]
+    - message: "and is anything else of mine stuck?"
+      must_include: [["XS1013"], ["XS1010"]]

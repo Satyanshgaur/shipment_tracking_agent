@@ -1,4 +1,4 @@
-.PHONY: setup data serve-local test diag chat web eval
+.PHONY: setup data serve-local test diag chat web eval notify reset-demo
 # chat, web and eval start the local model server if it isn't running (and stop it on exit);
 # a hosted provider configured in .env is used as is. See scripts/with_model.sh.
 setup:        ; uv sync
@@ -13,3 +13,6 @@ web:
 	  exit 1; fi
 	./scripts/with_model.sh uv run uvicorn web.app:app --port 8000
 eval:         ; ./scripts/with_model.sh uv run python -m evals.run --k 3 --judge
+notify:       ; uv run python -m agent.notify
+# forget demo state: injected scans, notification sign-ups, sent updates, refund handoffs
+reset-demo:   ; rm -f runs/live_events.jsonl runs/subscriptions.json runs/outbox.jsonl runs/handoffs.jsonl

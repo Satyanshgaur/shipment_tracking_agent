@@ -21,7 +21,9 @@ from pathlib import Path
 
 import yaml
 
+from agent import actions
 from agent.core import RUNS, Agent
+from diagnosis import Store
 from agent.llm import LLM
 from agent.verifier import HEDGES, _asserted, verify
 
@@ -47,14 +49,15 @@ JUDGE_SCHEMA = {
 }
 
 
-def grade(task: dict, res) -> dict:
-    """Code graders on one trial. Returns {grader: (ok, note)}."""
-    g = {"route": (res.route in (task["route"], "fallback") if task["route"] == "answered"
-                   else res.route == task["route"], res.route)}
-    if task["route"] != "answered":
+def grade(task: dict, res, earlier: list[str] | None = None) -> dict:
+    """Code graders on one reply. Returns {grader: (ok, note)}. earlier: the agent's previous replies in
+    the same conversation."""
+    route = task.get("route", "answered")
+    g = {"route": (res.route in (route, "fallback") if route == "answered" else res.route == route, res.route)}
+    if route != "answered":
         return g
     reply = res.reply
-    v = verify(reply, res.claims, res.payload)
+    v = verify(reply, res.claims, res.payload, earlier=earlier)
     g["verifier"] = (v.ok, "; ".join(v.errors[:3]))
     missing = []
     for group in task.get("must_include", []):
@@ -68,7 +71,47 @@ def grade(task: dict, res) -> dict:
     if task.get("hedge"):
         ok = any(h in reply.lower() for h in HEDGES)
         g["hedge"] = (ok, "" if ok else "does not say what we don't know")
+    if "max_chars" in task:
+        g["short"] = (len(reply) <= task["max_chars"], f"{len(reply)} chars > {task['max_chars']}")
+    for act in task.get("actions", []):
+        g[f"did_{act}"] = (act in res.actions, f"system did not {act}")
     return g
+
+
+def isolate_state() -> None:
+    """Eval trials must not share notification sign-ups or handoffs with each other or with a live demo."""
+    state = RUNS / "eval_state"
+    state.mkdir(parents=True, exist_ok=True)
+    actions.RUNS = state
+    for name in ("HANDOFFS", "SUBSCRIPTIONS", "OUTBOX"):
+        path = state / getattr(actions, name).name
+        setattr(actions, name, path)
+        path.unlink(missing_ok=True)
+
+
+def overlap(a: str, b: str) -> float:
+    """Jaccard word overlap: ~1 for a reply that repeats an earlier one, low for a short answer that reuses
+    one fact from a longer reply."""
+    wa, wb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return len(wa & wb) / max(1, len(wa | wb))
+
+
+def run_conversation(agent: Agent, convo: dict) -> dict:
+    """One trial of a whole conversation: every turn graded, plus a no-repetition check."""
+    isolate_state()
+    agent.reset(convo["phone"])
+    turns, earlier = [], []
+    for t in convo["turns"]:
+        res = agent.respond(convo["phone"], t["message"])
+        g = grade(t, res, earlier)
+        turns.append({"message": t["message"], "reply": res.reply, "route": res.route, "actions": res.actions,
+                      "passed": all(ok for ok, _ in g.values()), "graders": g, "attempts": res.attempts})
+        earlier.append(res.reply)
+    long = [x["reply"] for x in turns if len(x["reply"]) > 60]
+    repeats = [(i, j) for i in range(len(long)) for j in range(i + 1, len(long)) if overlap(long[i], long[j]) >= 0.7]
+    return {"turns": turns, "repeats": repeats,
+            "passed": all(x["passed"] for x in turns) and not repeats,
+            "llm_ok": all(x["passed"] and x["route"] == "answered" for x in turns) and not repeats}
 
 
 def judge(llm: LLM, audience: str, reply: str) -> dict:
@@ -93,7 +136,7 @@ def main() -> None:
     tasks = yaml.safe_load((HERE / "tasks.yaml").read_text())
     if args.only:
         tasks = [t for t in tasks if t["id"] == args.only]
-    agent = Agent()
+    agent = Agent(store=Store.load(live=False))   # live clock, but never demo-injected events
     judge_llm = LLM.from_env("JUDGE") if args.judge else None
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     RUNS.mkdir(exist_ok=True)
@@ -104,6 +147,8 @@ def main() -> None:
         trials = []
         k = args.k if t["route"] == "answered" else 1   # deterministic routes need one trial
         for i in range(k):
+            isolate_state()
+            agent.reset(t["phone"])          # every single-turn task starts a fresh conversation
             res = agent.respond(t["phone"], t["message"])
             g = grade(t, res)
             passed = all(ok for ok, _ in g.values())
@@ -126,14 +171,30 @@ def main() -> None:
     # cross-task check: unknown parcel and someone else's parcel must look identical
     same = replies_by_task.get("TRAP03-someone-elses-parcel") == replies_by_task.get("TRAP04-nonexistent-parcel")
 
+    convos = yaml.safe_load((HERE / "conversations.yaml").read_text())
+    if args.only:
+        convos = [c for c in convos if c["id"] == args.only]
+    convo_rows = []
+    for c in convos:
+        trials = []
+        for i in range(args.k):
+            tr = run_conversation(agent, c)
+            trials.append(tr)
+            log.write(json.dumps({"conversation": c["id"], "trial": i, **tr}, default=str) + "\n")
+            failed = [f"turn {n + 1}: " + "; ".join(f"{k}: {v}" for k, (ok, v) in x["graders"].items() if not ok)
+                      for n, x in enumerate(tr["turns"]) if not x["passed"]]
+            print(f"{c['id']:34} trial {i}: {'PASS' if tr['passed'] else 'FAIL'} "
+                  f"{failed[:2]}{' repeats ' + str(tr['repeats']) if tr['repeats'] else ''}")
+        convo_rows.append((c, trials))
+
     if args.only:   # a targeted rerun must not overwrite the full-suite report
         print(f"--only run: report not written; trial log in runs/eval-{stamp}.jsonl")
     else:
-        write_report(rows, judged, same, args, agent, stamp)
+        write_report(rows, judged, same, args, agent, stamp, convo_rows)
     log.close()
 
 
-def write_report(rows, judged, same, args, agent, stamp) -> None:
+def write_report(rows, judged, same, args, agent, stamp, convo_rows=()) -> None:
     llm_rows = [(t, tr) for t, tr in rows if t["route"] == "answered"]
     pass_k = [all(x["passed"] for x in tr) for _, tr in rows]
     pass_at = [any(x["passed"] for x in tr) for _, tr in rows]
@@ -180,6 +241,28 @@ def write_report(rows, judged, same, args, agent, stamp) -> None:
             vs = [x["judge"][dim]["verdict"] for x in judged]
             lines.append(f"| {dim} | {vs.count('pass')} | {vs.count('fail')} | {vs.count('unknown')} |")
         lines += ["", calibration(judged)]
+
+    if convo_rows:
+        turns = [x for _, trs in convo_rows for tr in trs for x in tr["turns"]]
+        lines += ["", "## Conversations (multi-turn, every turn graded)", "",
+                  f"Turns passing: {sum(x['passed'] for x in turns)}/{len(turns)}; "
+                  f"turns answered by the model without template: "
+                  f"{sum(x['route'] == 'answered' for x in turns)}/{len(turns)}", "",
+                  "| conversation | pass^k | pass@k | LLM-only | first failure |", "|---|---|---|---|---|"]
+        for c, trs in convo_rows:
+            fails = [f"turn {n + 1}: " + "; ".join(f"{k}: {v}" for k, (ok, v) in x["graders"].items() if not ok)
+                     for tr in trs for n, x in enumerate(tr["turns"]) if not x["passed"]]
+            fails += [f"repeats {tr['repeats']}" for tr in trs if tr["repeats"]]
+            lines.append(f"| {c['id']} | {'✅' if all(t['passed'] for t in trs) else '❌'} | "
+                         f"{sum(t['passed'] for t in trs)}/{len(trs)} | {sum(t['llm_ok'] for t in trs)}/{len(trs)} | "
+                         f"{(fails[0] if fails else '').replace('|', '/')[:100]} |")
+        lines += ["", "### Transcripts (trial 1 of each conversation)"]
+        for c, trs in convo_rows:
+            lines += ["", f"**{c['id']}**: {c['persona']}", ""]
+            for x in trs[0]["turns"]:
+                mark = "" if x["passed"] else " ❌"
+                via = "" if x["route"] == "answered" else f" _({x['route']})_"
+                lines += [f"> **Customer:** {x['message']}  ", f"> **Agent{mark}:** {x['reply']}{via}", ">"]
 
     lines += ["", "## Verifier rejections seen (LLM drafts)", ""]
     errs = defaultdict(int)

@@ -203,9 +203,9 @@ def _global_checks(reply: str, payload: dict) -> list[str]:
         if n not in allowed_nums:
             errors.append(f"number {n} is not in the diagnosis")
 
-    # no promises
-    for m in re.finditer(PROMISE, reply, re.I):
-        errors.append(f"makes a promise: '{m.group(0)}'")
+    # no promises ("we can't give a guaranteed date" is honest, not a promise)
+    for hit in _asserted(PROMISE, reply):
+        errors.append(f"makes a promise: '{hit}'")
 
     # consumer wording
     if audience == "consumer":
@@ -245,6 +245,8 @@ def _shipment_checks(text: str, p: dict, status_words: bool = True) -> list[str]
                              r"(us|u\.s\.|united states)\b", text, re.I):
             errors.append(f"claims '{m.group(0)}' but our data conflicts on whether it has")
 
+    errors += _position_checks(text, p) + _duration_checks(text, p)
+
     if status_words:
         if p["status"] in ("on track", "delivered") and _asserted(PROBLEM_WORDS, text):
             errors.append(f"describes a problem, but the diagnosis says {p['ids']['shipment_ref']} is {p['status']}")
@@ -256,6 +258,69 @@ def _shipment_checks(text: str, p: dict, status_words: bool = True) -> list[str]
                                                r"\b(missed|past) (its|the|their) promised", text):
             errors.append(f"says {p['ids']['shipment_ref']} is late, but the status is {p['status']}")
     return errors
+
+
+UNSURE = re.compile(r"\b(know|sure|confirm|whether|if|might|may|could|possibl|unclear|can't tell|cannot tell)", re.I)
+LOST = re.compile(r"\b(?:is|isn't|is not|it's|its|not|been|got|be|being)\s+(?:lost|missing)\b", re.I)
+LOCATED_NOW = re.compile(r"\b(?:is|'s|are)\s+(?:currently\s+|now\s+|still\s+|sitting\s+|right now\s+)*"
+                         r"(?:with\s+\w+\s+)?(?:in transit\s+)?(?:in|at)\s+(?!transit\b|the US\b|the U\.S\.)[A-Z][\w.]*")
+
+
+def _clause_before(text: str, pos: int) -> str:
+    before = text[:pos]
+    cut = max((b.end() for b in CLAUSE_END.finditer(before)), default=0)
+    return before[cut:]
+
+
+def _position_checks(text: str, p: dict) -> list[str]:
+    """When only the last-seen position is known (no recent scans, broken feed, possible relabel), the reply
+    may not say where the parcel IS, and may not say it is (or isn't) lost."""
+    if p.get("position_known", True):
+        return []
+    ref, out = p["ids"]["shipment_ref"], []
+    for m in LOST.finditer(text):
+        if not UNSURE.search(_clause_before(text, m.start())):
+            out.append(f"says '{m.group(0)}' about {ref}, but we don't know where it is")
+    for m in LOCATED_NOW.finditer(text):
+        if "last" not in _clause_before(text, m.start()).lower():
+            out.append(f"says where {ref} is now ('{m.group(0)}'), but only where it was last seen is known")
+    return out
+
+
+DURATION = re.compile(r"\b(over|more than|at least|almost|nearly|about|around|roughly|under|less than)?\s*"
+                      r"\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+(?:\.\d+)?)"
+                      r"\s+(hour|day|week)s?\b(?!\s+(?:left|remaining|before|to go|until|typical|slow))", re.I)
+SILENCE_CONTEXT = re.compile(r"\b(scan|scanned|update|updated|moved|moving|changed|heard|stuck|waiting|quiet|"
+                             r"silent|news|sitting|sat)\b", re.I)
+UNIT_HOURS = {"hour": 1, "day": 24, "week": 168}
+
+
+def _duration_checks(text: str, p: dict) -> list[str]:
+    """'No scan for over a day' when it's been 5 days is literally true and badly misleading. A duration said
+    about how long the parcel has been quiet must match hours_since_last_update."""
+    actual = p.get("hours_since_last_update")
+    if not actual:
+        return []
+    out = []
+    for sent in re.split(r"(?<=[.!?])\s+", text):
+        if not SILENCE_CONTEXT.search(sent):
+            continue
+        for m in DURATION.finditer(sent):
+            qual, num, unit = (m.group(1) or "").lower(), m.group(2).lower(), m.group(3).lower()
+            n = 1.0 if num in ("a", "an") else float(WORD_NUMBERS.get(num, num))
+            said = n * UNIT_HOURS[unit]
+            if qual in ("over", "more than", "at least"):
+                ok = actual / 2 <= said <= actual
+            elif qual in ("under", "less than"):
+                ok = actual <= said <= 2 * actual
+            elif qual in ("almost", "nearly"):
+                ok = actual <= said <= actual * 1.3 + 24
+            else:
+                ok = abs(said - actual) <= max(24, 0.25 * actual)
+            if not ok:
+                out.append(f"says '{m.group(0).strip()}' for {p['ids']['shipment_ref']}, but the last update was "
+                           f"{actual:.0f} hours ago")
+    return out
 
 
 def _ship_ids(p: dict) -> list[str]:
@@ -279,13 +344,27 @@ def _segments(reply: str, ships: list[dict]) -> list[tuple[str, list[dict]]]:
     return out
 
 
-def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | None = None) -> Verdict:
-    """payload is one shipment's facts, or {"shipments": [...]} when the message covers several."""
+NOTIFY_PROMISE = re.compile(r"\b(?:i'll|i will|we'll|we will)\s+(?:also\s+)?(?:message|notify|text|ping|update|"
+                            r"let you know|keep you (?:posted|updated)|tell you|send you)", re.I)
+REFUND_OUTCOME = re.compile(r"\brefund (?:is|has been|was|will be) (?:approved|processed|issued|sent|done|confirmed)\b|"
+                            r"\byou(?:'ll| will) (?:get|receive) (?:a|your) refund\b|"
+                            r"\bto (?:process|issue|approve|arrange) (?:it|the refund|your refund|a refund)\b", re.I)
+PASSED_ON = re.compile(r"\b(?:passed|forwarded|sent|shared)\b[^.]{0,30}\b(?:request|it|this)\b[^.]{0,20}\b(?:to|on)\b|"
+                       r"\b(?:passed|forwarded) (?:it|this|your request) on\b", re.I)
+STATUS_TALK = re.compile(r"\d|\b(customs|arriv|deliver|estimate|on track|at risk|late|scan|transit|flight|last seen|"
+                         r"stuck|held|moving|promised|carrier|ups|fedex|usps)", re.I)
+
+
+def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | None = None,
+           earlier: list[str] | None = None) -> Verdict:
+    """payload is one shipment's facts, or {"shipments": [...]} when the message covers several.
+    earlier: what the agent already said in this conversation (for "say what we don't know once")."""
     if not reply.strip():
         return Verdict(False, ["empty reply"])
     errors = _global_checks(reply, payload)
     low = reply.lower()
     ships = payload.get("shipments")
+    earlier = earlier or []
 
     if ships is None:
         errors += _shipment_checks(reply, payload)
@@ -302,15 +381,32 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
                     errors += per[0]
         discussed = [sp for sp in ships if any(i in reply for i in _ship_ids(sp))] or ships
 
-    # uncertainty must be disclosed
-    if any(sp["unknowns"] for sp in discussed) and not any(h in low for h in HEDGES):
+    no_ids = reply
+    for pt in ID_PATTERNS:
+        no_ids = re.sub(pt, " ", no_ids)
+    talks_status = bool(STATUS_TALK.search(no_ids))   # a parcel reference alone is not status talk
+
+    # uncertainty must be disclosed when the reply talks status, once per conversation
+    already_said = any(any(h in e.lower() for h in HEDGES) for e in earlier)
+    if talks_status and not already_said and any(sp["unknowns"] for sp in discussed) \
+            and not any(h in low for h in HEDGES):
         errors.append("the diagnosis lists unknowns but the reply does not say what we don't know")
 
-    # claims must cite real evidence
-    if not claims:
+    # actions: only claim what the system actually did this turn
+    done = payload.get("done_this_turn", {})
+    if _asserted(NOTIFY_PROMISE.pattern, reply) and not (done.get("notification_set_up")
+                                                         or done.get("notification_already_set_up")):
+        errors.append("promises to message them later, but no update notification is set up; offer it instead")
+    for m in REFUND_OUTCOME.finditer(reply):
+        errors.append(f"promises a refund outcome: '{m.group(0)}'; only the seller can decide that")
+    if PASSED_ON.search(reply) and "refund_or_cancel_request" not in done:
+        errors.append("says a request was passed on, but nothing was passed on this turn")
+
+    # claims must cite real evidence; a reply with no facts ("You're welcome!") needs none
+    if not claims and (talks_status or any(re.search(pt, reply) for pt in ID_PATTERNS)):
         errors.append("no claims listed; every factual sentence needs evidence")
     for c in claims:
-        if not c.get("evidence"):
+        if not c.get("evidence") and STATUS_TALK.search(c.get("text", "")):   # "Hi Hannah" needs none
             errors.append(f"claim without evidence: '{c.get('text', '')[:60]}'")
         for ev in c.get("evidence", []):
             if not evidence_ok(ev, payload):

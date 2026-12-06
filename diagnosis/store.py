@@ -1,5 +1,6 @@
 """Loads rules and mock partner data. Everything downstream works on a Store."""
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ import yaml
 from .clock import clock_now
 
 DATA = Path(__file__).resolve().parent.parent / "data"
+LIVE_EVENTS = DATA.parent / "runs" / "live_events.jsonl"
 
 
 def parse_utc(s: str) -> datetime:
@@ -49,14 +51,20 @@ class Store:
     alias: dict[str, str]            # any tracking id -> ref
 
     @classmethod
-    def load(cls, now: datetime | None = None) -> "Store":
-        """Mock partner data built against `now` (default: the live clock, see clock.py)."""
+    def load(cls, now: datetime | None = None, live: bool | None = None) -> "Store":
+        """Mock partner data built against `now` (default: the live clock, see clock.py).
+        live: also load events injected while the system runs (runs/live_events.jsonl). Defaults to on for the
+        live clock and off when `now` is given, so tests and evals never see demo events."""
+        live = (now is None) if live is None else live
         from data.gen import build
 
         rules = Rules.load()
         if now is not None:
             rules.now = now
         blob = build(rules.now)
+        # events injected while the system runs (python -m agent.notify --scan ...), as a partner feed would
+        if live and LIVE_EVENTS.exists():
+            blob["events"] += [json.loads(line) for line in LIVE_EVENTS.read_text().splitlines() if line.strip()]
         shipments = {s["ref"]: s for s in blob["shipments"]}
         alias = {tid: s["ref"] for s in shipments.values() for tid in s["ids"].values()}
         return cls(rules=rules, shipments=shipments, events=blob["events"], feeds=blob["feeds"],

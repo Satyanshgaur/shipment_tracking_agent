@@ -4,14 +4,17 @@
   uv run python -m agent.chat --as +919800000002
 
 Commands: /who  list contacts   /as <phone>  switch sender   /diag [ref]  diagnosis summary
-          /why  verifier log of the last reply   /quit
+          /why  verifier log of the last reply   /new  start a new conversation   /quit
+Updates sent by `python -m agent.notify` show up before your next prompt.
 The clock is live (XINDUS_NOW pins it).
 """
 
 import json
 import sys
 
+from . import actions
 from .core import Agent
+from .memory import Turn
 
 DIM, BOLD, GREEN, RED, RESET = "\033[2m", "\033[1m", "\033[32m", "\033[31m", "\033[0m"
 
@@ -37,7 +40,12 @@ def main(argv: list[str]) -> None:
           f"now={agent.store.rules.now:%a %d %b %H:%M} UTC  (type /who, /as, /diag, /why, /quit)")
     if problem := agent.llm.ping():
         print(f"{RED}warning: {problem}{RESET}")
+    seen = len(actions.outbox(phone))
     while True:
+        for m in actions.outbox(phone, seen):          # proactive updates sent since the last prompt
+            print(f"\n{BOLD}Xindus{RESET} [{GREEN}update sent by the system{RESET}]: {m['text']}")
+            agent.chats.add(phone, Turn("agent", m["text"], m["refs"], agent.last_event_ids(m["refs"])))
+            seen = m["seq"]
         c = agent.store.contacts.get(phone, {"role": "unknown", "name": "unknown sender"})
         try:
             msg = input(f"\n{BOLD}{c['name']} ({c['role']}, {phone}){RESET} > ").strip()
@@ -54,6 +62,11 @@ def main(argv: list[str]) -> None:
             continue
         if msg.startswith("/as"):
             phone = msg.split(maxsplit=1)[1] if " " in msg else phone
+            seen = len(actions.outbox(phone))
+            continue
+        if msg == "/new":
+            agent.reset(phone)
+            print(f"  {DIM}new conversation{RESET}")
             continue
         if msg.startswith("/diag"):
             parts = msg.split()
@@ -73,7 +86,9 @@ def main(argv: list[str]) -> None:
                 print(f"  claims: {json.dumps(last.claims)}")
             continue
         last = agent.respond(phone, msg)
-        tag = {"answered": GREEN + "verified",
+        did = ", ".join({"refund_handoff": "passed to seller", "subscribed": "update notification set"}[a]
+                        for a in last.actions)
+        tag = {"answered": GREEN + "verified" + (f" · {did}" if did else ""),
                "fallback": RED + "template fallback" + (" (model offline)" if last.model_error else "")
                }.get(last.route, DIM + last.route)
         about = f", {', '.join(last.refs)}" if last.refs else ""

@@ -193,6 +193,7 @@ def build(d: Diagnosis, store: Store, audience: str, reader_partner: str | None 
         "hold": hold,
         "data_freshness": safe(d.stale.explanation) if d.stale.is_stale else "up to date",
         "days_since_last_update": round(d.stale.silence_hours / 24) if d.stale.silence_hours else 0,
+        "hours_since_last_update": round(d.stale.silence_hours) if d.stale.silence_hours else 0,
         "unknowns": [CONSUMER_CONFLICT if audience == "consumer" and u.startswith("Partner data disagrees")
                      else safe(u) for u in d.unknowns],
         "action_for_reader": safe(action_for(d, audience, reader_partner)),
@@ -205,7 +206,41 @@ def build(d: Diagnosis, store: Store, audience: str, reader_partner: str | None 
         payload["conflicts"] = [{"id": c.event_id, "reason": loc(c.reason)} for c in d.conflicts]
     if audience == "partner":
         payload["escalation_reasons"] = d.escalation_reasons
+    # Where the parcel is right now is only known when the latest data is trustworthy. When it isn't, the
+    # reply may say where it was LAST SEEN, never "it is in X" or "it is not lost".
+    payload["position_known"] = d.bottleneck.kind not in POSITION_UNKNOWN and not d.conflicts
+    if audience != "partner":
+        payload |= explain(d, store)
     return payload
+
+
+POSITION_UNKNOWN = {"lastmile_no_scan", "feed_outage", "possible_relabel"}
+STAGE_EXPLANATIONS = {"EXPORT_FILED": "export_customs", "EXPORT_CLEARED": "export_customs",
+                      "FLIGHT_ARRIVED": "us_customs", "CARRIER_HANDOVER": "in_transit"}
+
+
+def seller_name(store: Store, ref: str) -> str:
+    sid = store.shipments[ref]["seller_id"]
+    return next((c["name"] for c in store.contacts.values() if c.get("seller_id") == sid), "the seller")
+
+
+def explain(d: Diagnosis, store: Store) -> dict:
+    """Vetted explanations (rules.yaml) relevant to this parcel, plus who is responsible for the delay.
+    The model may rephrase these, never add to them."""
+    rules = store.rules
+    fill = dict(seller=seller_name(store, d.ref), carrier=d.carrier_name,
+                party=d.bottleneck.party_name or "our partner")
+    keys = ["journey"]
+    if d.current_stage and d.current_stage.code in STAGE_EXPLANATIONS:
+        keys.append(STAGE_EXPLANATIONS[d.current_stage.code])
+    keys += rules["explanation_keys"].get(d.bottleneck.kind, [])
+    if d.stale.kind == "feed_lag":
+        keys.append("feed_delay")
+    keys = list(dict.fromkeys(keys))
+    resp = rules["responsibility"].get(d.bottleneck.kind, rules["responsibility"]["none"])
+    return {"explanations": {k: " ".join(rules["explanations"][k].format(**fill).split()) for k in keys},
+            "who_is_responsible": resp.format(**fill),
+            "seller": fill["seller"]}
 
 
 def _list_key(x) -> str | None:
@@ -223,6 +258,8 @@ def resolves(ref: str, payload: dict) -> bool:
     node = payload
     parts = re.sub(r"\[(\d+)\]", r".\1", ref).split(".")
     for i, part in enumerate(parts):
+        if isinstance(node, str):   # path ends in the cited value itself: "passed_to.Jaipur Block Prints"
+            return ".".join(parts[i:]).lower() in node.lower()
         if isinstance(node, list) and part.isdigit():
             if int(part) >= len(node):
                 return False
@@ -232,6 +269,8 @@ def resolves(ref: str, payload: dict) -> bool:
             node = node[part]
         elif isinstance(node, list) and any(_list_key(x) == part for x in node):
             node = next(x for x in node if _list_key(x) == part)
+        elif isinstance(node, list) and any(isinstance(x, dict) and x.get(part) for x in node):
+            node = next(x[part] for x in node if isinstance(x, dict) and x.get(part))   # "conflicts.id"
         else:
             return i > 0 and isinstance(node, dict) and not any(x.isdigit() or re.match(r"E\d{4}-|XS\d{4}", x)
                                                                  for x in parts[i:])
@@ -239,6 +278,9 @@ def resolves(ref: str, payload: dict) -> bool:
 
 
 def evidence_ok(ref: str, payload: dict) -> bool:
+    ref = ref.strip().replace("<", "").replace(">", "")   # "<XS1013>.status": copied the prompt's placeholder style
+    if ref.startswith("REF."):
+        ref = ref[4:]
     head, _, rest = ref.partition(".")
     if head in payload.get("not_found_ids", []) and rest in ("", "not_found_ids"):
         return True
@@ -255,8 +297,8 @@ def evidence_ok(ref: str, payload: dict) -> bool:
         ref = ref[len(own):]
     if ref in evidence_keys(payload) or resolves(ref, payload) or ref in payload:
         return True
-    # a nested key used on its own, e.g. "shipment_ref" or "days_left_before_disposal_risk"
-    return any(isinstance(v, dict) and v.get(ref) not in (None, "") for v in payload.values())
+    # a path that starts below a top-level section, e.g. "shipment_ref" or "refund_or_cancel_request.passed_to"
+    return any(isinstance(v, dict) and head in v and resolves(ref, v) for v in payload.values())
 
 
 def evidence_keys(payload: dict) -> set[str]:
@@ -278,11 +320,11 @@ SEVERITY = ["late", "will miss", "at risk", "unknown", "on track", "delivered"]
 # Fields a summary entry keeps. Everything else (timeline, freshness, alerts, conflicts) is dropped: a summary
 # across many parcels has to fit a small model's context, and detail is one "what about XS1013?" away.
 SUMMARY_KEYS = ("ids", "status", "promised_delivery_date", "where_it_is", "last_seen", "estimate", "problem",
-                "unknowns", "action_for_reader")
+                "unknowns", "action_for_reader", "position_known", "days_since_last_update", "hours_since_last_update")
 
 
 def _summary(sp: dict) -> dict:
-    out = {k: sp[k] for k in SUMMARY_KEYS if sp.get(k) not in (None, [], {})}
+    out = {k: sp[k] for k in SUMMARY_KEYS if sp.get(k) not in (None, [], {}) or k == "position_known"}
     if "where_it_is" in out:
         out["where_it_is"] = {k: out["where_it_is"][k] for k in ("stage", "evidence")}
     if "problem" in out:

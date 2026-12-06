@@ -188,3 +188,76 @@ consumer_words:
   IMPORT_CLEARED: "cleared US customs"
   CARRIER_HANDOVER: "with the US delivery carrier"
   DELIVERED: "delivered"
+
+# Vetted explanations the agent may use to answer "what does that mean / why / whose fault" questions.
+# Written and owned by ops, not generated: the model can rephrase them but not add to them.
+# {seller} is filled with the seller's name, {carrier} with the US carrier's name.
+explanations:
+  journey: >-
+    Your order travels in steps: {seller} hands it to Xindus in India, it clears Indian export customs, flies to
+    the US, clears US customs, and is then handed to {carrier} for delivery to your door.
+  export_customs: >-
+    Every parcel leaving India has to be cleared by Indian customs before it can go on a flight. It's a
+    government step that happens after the seller ships it; the seller and Xindus file the paperwork, and
+    customs releases it.
+  customs_backlog: >-
+    Several parcels at the same customs office have gone quiet at the same time, which usually points to a
+    slowdown at customs itself (for example a system outage) rather than a problem with one parcel.
+  us_customs: >-
+    Every parcel arriving in the US is checked by US customs (CBP) before it can be handed to the delivery
+    carrier. A broker files the import entry for it.
+  duty: >-
+    Import duty is a tax charged by US customs. For your order the seller pays it, not you.
+  documents_hold: >-
+    US customs can hold a parcel until a document is provided, for example a food safety notice for food
+    items. The seller has to provide it.
+  in_transit: >-
+    "In transit" means the carrier has the parcel and has scanned it on the way. Carriers don't scan
+    continuously, but several days with no scan is unusual.
+  trace: >-
+    A trace is a formal search the carrier runs for a parcel that has stopped getting scans. It usually finds
+    the parcel at a sorting facility.
+  missed_connection: >-
+    The parcel missed a connecting flight and the airline put it on a later one.
+  feed_delay: >-
+    Some carriers send tracking updates to us in batches, so the newest scans can show up a day late even
+    while the parcel is moving normally.
+  data_conflict: >-
+    Two of our partners have reported things that can't both be true, so we are checking which one is right
+    before telling you anything definite.
+
+# Who is responsible for a delay, per bottleneck kind (answers "is it the seller's fault?").
+responsibility:
+  node_backlog: "Not the seller: the parcel is waiting on Indian customs, and other parcels there are delayed too."
+  export_query: "Indian customs asked the seller for a document, so the next step is with the seller."
+  overdue: "It is with {party} at this step; we are following up with them."
+  lastmile_no_scan: "Not the seller: the parcel is with {carrier}, who have been asked to trace it."
+  missed_connection: "Not the seller: the parcel missed a connecting flight and was rebooked by the airline."
+  us_customs_hold_duty: "The import duty has to be paid by the seller before US customs releases it."
+  us_customs_hold_docs: "US customs needs a document from the seller before releasing it."
+  data_conflict: "We don't know yet: our partners' records disagree and we are checking."
+  missing_data: "Not the seller: some partner records are missing on our side."
+  feed_outage: "Not the seller: {carrier} has stopped sending us tracking updates for all parcels."
+  possible_relabel: "Not the seller: we are checking with {carrier} whether the parcel got a new label."
+  none: "Nothing is wrong at the moment."
+
+# When a consumer asks to cancel or get a refund: the seller is who they paid, so the request goes to the
+# seller. The agent says so, the request is recorded (runs/handoffs.jsonl), and the parcel status is still given.
+refund_policy: >-
+  Refunds and cancellations are handled by {seller}, who you placed the order with. I've passed your request
+  on to them, and they will contact you.
+
+# Explanations relevant to each bottleneck kind (in addition to "journey", which is always included).
+explanation_keys:
+  node_backlog: [export_customs, customs_backlog]
+  export_query: [export_customs]
+  overdue: []
+  lastmile_no_scan: [in_transit, trace]
+  missed_connection: [missed_connection]
+  us_customs_hold_duty: [us_customs, duty]
+  us_customs_hold_docs: [us_customs, documents_hold]
+  data_conflict: [data_conflict]
+  missing_data: [export_customs]
+  feed_outage: [feed_delay, in_transit]
+  possible_relabel: [in_transit]
+  none: []

@@ -74,9 +74,18 @@ def render_any(p: dict, name: str | None = None) -> tuple[str, list[dict]]:
     """Single- or multi-shipment fallback. Names each shipment by ref so the verifier can attribute it."""
     missing = p.get("not_found_ids") or []
     note = (f" I couldn't find {', '.join(missing)} on your account." if missing else "")
+    done = p.get("done_this_turn", {})
+    tail, tail_claims = [], []
+    if "refund_or_cancel_request" in done:
+        tail.append(f"I've passed your request to {done['refund_or_cancel_request']['passed_to']}; they will "
+                    f"contact you.")
+        tail_claims.append({"text": "handoff", "evidence": ["done_this_turn"]})
+    if "notification_set_up" in done:
+        tail.append(done["notification_set_up"])
+        tail_claims.append({"text": "subscribed", "evidence": ["done_this_turn"]})
     if "shipments" not in p:
         reply, claims = render(p, name)
-        return reply + note, claims
+        return " ".join([reply + note] + tail), claims + tail_claims
     greet = f"Hi {name}," if name else "Hi,"
     parts, claims = [f"{greet} here is where your {p['shipment_count']} shipments stand.{note}"], []
     for sp in p["shipments"]:
@@ -96,4 +105,27 @@ def render_any(p: dict, name: str | None = None) -> tuple[str, list[dict]]:
         claims.append({"text": f"{ref} status", "evidence": [f"{ref}.status", f"{ref}.where_it_is"]})
     if p.get("not_shown"):
         parts.append(f"Also on your account: {', '.join(p['not_shown'])}. Ask about any of them by reference.")
+    return " ".join(parts + tail), claims + tail_claims
+
+
+def render_followup(p: dict) -> tuple[str, list[dict]]:
+    """Fallback inside a conversation when nothing changed since our last message: don't repeat everything."""
+    refs = [sp["ids"]["shipment_ref"] for sp in p.get("shipments", [p])]
+    parts = [f"No new update on {', '.join(refs)} since my last message."]
+    claims = [{"text": "no change", "evidence": [f"{r}.last_seen" if "shipments" in p else "last_seen" for r in refs]}]
+    if p.get("unknowns") and "shipments" not in p:   # e.g. "is it lost?" -> "where it is now is unknown"
+        parts.append(f"What we still don't know: {p['unknowns'][0]}")
+        claims.append({"text": "unknown", "evidence": ["unknowns"]})
+    est = p.get("estimate")
+    if est and "shipments" not in p:      # the most common follow-up question is "so when?"
+        parts.append(f"The estimate is still {est['typical']}, or {est['slow_case']} at the latest.")
+        claims.append({"text": "estimate", "evidence": ["estimate"]})
+    done = p.get("done_this_turn", {})
+    if "refund_or_cancel_request" in done:
+        parts.append(f"I've passed your request to {done['refund_or_cancel_request']['passed_to']}; they will "
+                     f"contact you.")
+        claims.append({"text": "handoff", "evidence": ["done_this_turn"]})
+    if "notification_set_up" in done:
+        parts.append(done["notification_set_up"])
+        claims.append({"text": "subscribed", "evidence": ["done_this_turn"]})
     return " ".join(parts), claims
