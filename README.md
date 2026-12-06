@@ -16,7 +16,7 @@ AI model writes the reply, and code checks every reply before it's sent.
 | **Single questions** (24 of them, across customers, sellers and partners): does the reply answer the question correctly and completely? | **83%** right on all 3 tries in the last full run. The misses left something out (e.g. no location for "where is it?"); those are fixed and now pass. |
 | **The AI model on its own**, before the safety net: a small model (4 billion parameters) running on a laptop. | Fully right **70%** of the time. Otherwise it gets one retry with the reason, then a plain pre-written reply built from the data. |
 | **Speed** | About **7 seconds** per reply on a laptop GPU. |
-| **Automated tests** (no AI model needed): the tracking analysis gives the expected answer for all 20 sample shipments at any time of day; shuffling, duplicating or changing the timezone of the data doesn't change the answer; the reply checker catches made-up facts. | **218 tests pass** in 7 seconds. |
+| **Automated tests** (no AI model needed): the tracking analysis gives the expected answer for all 20 sample shipments at any time of day; shuffling, duplicating or changing the timezone of the data doesn't change the answer; the reply checker catches made-up facts. | **220 tests pass** in 7 seconds. |
 
 Details, the per-question table and full chat transcripts: [`evals/report.md`](evals/report.md).
 
@@ -78,7 +78,7 @@ Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-make test            # 218 tests: diagnosis goldens (at every hour of the day), metamorphic tests, verifier,
+make test            # 220 tests: diagnosis goldens (at every hour of the day), metamorphic tests, verifier,
                      # templates (no LLM needed)
 make diag            # 20-row diagnosis summary
 uv run python -m diagnosis XS1013    # full diagnosis JSON for one shipment
