@@ -117,9 +117,15 @@ def render_followup(p: dict) -> tuple[str, list[dict]]:
         parts.append(f"What we still don't know: {p['unknowns'][0]}")
         claims.append({"text": "unknown", "evidence": ["unknowns"]})
     est = p.get("estimate")
-    if est and "shipments" not in p:      # the most common follow-up question is "so when?"
+    if p.get("estimate_vs_promised") and "shipments" not in p:   # answers "so when?" and "how late?" at once
+        parts.append(p["estimate_vs_promised"])
+        claims.append({"text": "estimate vs promised", "evidence": ["estimate_vs_promised"]})
+    elif est and "shipments" not in p:
         parts.append(f"The estimate is still {est['typical']}, or {est['slow_case']} at the latest.")
         claims.append({"text": "estimate", "evidence": ["estimate"]})
+    if p.get("action_for_reader") and "shipments" not in p:   # "what are you doing about it?"
+        parts.append(p["action_for_reader"])
+        claims.append({"text": "action", "evidence": ["action_for_reader"]})
     done = p.get("done_this_turn", {})
     if "refund_or_cancel_request" in done:
         parts.append(f"I've passed your request to {done['refund_or_cancel_request']['passed_to']}; they will "

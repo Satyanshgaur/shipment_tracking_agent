@@ -184,3 +184,40 @@ def test_action_given_earlier_need_not_be_repeated():
                "We don't know how long customs takes."]
     assert verify("Customs normally releases it soon after the duty is paid, but we don't know exactly when.",
                   ev, p, earlier=earlier).ok
+
+
+
+def test_delay_question_gets_the_comparison_with_the_promised_date():
+    p, ev = P("XS1014"), [{"text": "x", "evidence": ["estimate"]}]
+    msg = "How much delay do we expect?"
+    assert "2 days before the promised date" in p["estimate_vs_promised"]
+    assert not verify("The estimated delivery window is Fri 11 Dec to Tue 15 Dec. The flight isn't confirmed yet.",
+                      ev, p, message=msg).ok
+    assert verify("Typically Fri 11 Dec, 2 days before the promised Sun 13 Dec; at worst Tue 15 Dec, 2 days late. "
+                  "The flight isn't confirmed yet.", ev, p, message=msg).ok
+
+
+def test_flight_question_gets_the_planned_departure():
+    p, ev = P("XS1014"), [{"text": "x", "evidence": ["rebooked_flight"]}]
+    msg = "Can you estimate when the next flight will take place?"
+    assert not verify("We don't know when the new flight will depart yet.", ev, p, message=msg).ok
+    assert verify("The airline plans to fly it on SB 412 on Sun 6 Dec; no scan has confirmed it yet.",
+                  ev, p, message=msg).ok
+
+
+
+def test_agreeing_with_a_wrong_duration_is_caught():
+    p, ev = P("XS1013"), [{"text": "x", "evidence": ["status"]}]
+    v = verify("FedEx shows it in transit since Mon 30 Nov, which is indeed over a week. We don't know where it is.",
+               ev, p)
+    assert not v.ok and any("hours ago" in e for e in v.errors), v.errors
+
+
+def test_repeating_an_earlier_reply_is_sent_back():
+    p, ev = P("XS1009"), [{"text": "x", "evidence": ["estimate"]}]
+    first = ("We estimate it could arrive by Sat 12 Dec, though a slower case might push it to Thu 17 Dec. "
+             "We are following up with customs.")
+    again = ("We can't give a single date, but we estimate it could arrive by Sat 12 Dec, though a slower case "
+             "might push it to Thu 17 Dec. We are following up with customs.")
+    v = verify(again, ev, p, earlier=["We don't know the cause yet.", first])
+    assert not v.ok and any("repeats an earlier reply" in e for e in v.errors)

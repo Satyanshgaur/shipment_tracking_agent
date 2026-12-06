@@ -69,3 +69,17 @@
       must_include: [["4.6"]]
     - message: "and is anything else of mine stuck?"
       must_include: [["XS1013"], ["XS1010"]]
+
+- id: C04-rebooked-flight
+  persona: "Chris, parcel missed its connection in Frankfurt and was rebooked (the chat in the README screenshot)"
+  phone: "+15550114"
+  turns:
+    - message: "Hello"
+      must_include: [["XS1014", "rebook", "connect", "Frankfurt"]]
+    - message: "Can you estimate when the next flight will take place?"
+      must_include: [["SB 412", "Sun 6 Dec", "6 Dec", "December 6"]]          # the airline's planned departure
+      must_not: ["\\b(don't|do not) know (exactly )?when (it|the (new )?flight) will (depart|happen|take off)"]
+    - message: "How much delay do we expect?"
+      must_include: [["promised"]]                                           # compared with the promised date
+    - message: "okay thanks"
+      max_chars: 160

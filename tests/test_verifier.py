@@ -41,7 +41,7 @@ def test_template_fallback_always_passes(ref, audience):
     ("It is out for delivery today.", "XS1002", "out for delivery"),
     ("I guarantee it arrives on time.", "XS1001", "promise"),
     ("It will definitely be there soon.", "XS1001", "promise"),
-    ("It has been stuck for 6 days.", "XS1006", "number 6"),                        # invented number
+    ("It has been stuck for 6 days.", "XS1006", "hours ago"),                       # invented duration
     ("No scan for eleven days.", "XS1007", "number 11"),                            # spelled-out number
     ("It should arrive by Friday, 12 December.", "XS1001", "weekday does not match"),
     ("It will arrive tomorrow.", "XS1001", "tomorrow"),

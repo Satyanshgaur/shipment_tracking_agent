@@ -206,12 +206,42 @@ def build(d: Diagnosis, store: Store, audience: str, reader_partner: str | None 
         payload["conflicts"] = [{"id": c.event_id, "reason": loc(c.reason)} for c in d.conflicts]
     if audience == "partner":
         payload["escalation_reasons"] = d.escalation_reasons
+    plan = next((t for t in reversed(d.timeline) if t.code == "REBOOKED"), None)
+    if plan and d.bottleneck.kind == "missed_connection":
+        planned = datetime.fromisoformat(plan.detail["planned_departure"].replace("Z", "+00:00"))
+        if where:   # it is not "on its flight": it is waiting at the connecting airport for the rebooked one
+            where["stage"] = (f"waiting at {place(plan.location)} for its rebooked flight" if audience == "consumer"
+                              else f"Missed connection at {plan.location}, waiting for rebooked flight")
+        payload["rebooked_flight"] = {"flight": plan.detail["flight"], "planned_departure": fmt_time(planned, tz),
+                                      "confirmed_by_scan": False, "evidence": plan.event_id}
+    if audience != "partner" and d.eta.likely and d.status != "delivered":
+        payload["estimate_vs_promised"] = versus_promised(d)
+
     # Where the parcel is right now is only known when the latest data is trustworthy. When it isn't, the
     # reply may say where it was LAST SEEN, never "it is in X" or "it is not lost".
     payload["position_known"] = d.bottleneck.kind not in POSITION_UNKNOWN and not d.conflicts
     if audience != "partner":
         payload |= explain(d, store)
     return payload
+
+
+def versus_promised(d: Diagnosis) -> str:
+    """'Fri 11 Dec is 2 days before the promised Sun 13 Dec; Tue 15 Dec is 2 days after it.' Computed here so
+    the model never does date arithmetic for "how late will it be?"."""
+    tz = ZoneInfo(d.consignee_tz)
+    promised = d.deadline.astimezone(tz).date()
+
+    def rel(dt: datetime) -> str:
+        days = (dt.astimezone(tz).date() - promised).days
+        if days == 0:
+            return "on the promised date"
+        unit = "day" if abs(days) == 1 else "days"
+        return f"{abs(days)} {unit} {'after' if days > 0 else 'before'} the promised date"
+
+    out = f"Typical estimate {fmt_day(d.eta.likely, tz)} is {rel(d.eta.likely)} ({fmt_day(d.deadline, tz)})"
+    if d.eta.worst and d.eta.worst != d.eta.likely:
+        out += f"; slow case {fmt_day(d.eta.worst, tz)} is {rel(d.eta.worst)}"
+    return out + "."
 
 
 POSITION_UNKNOWN = {"lastmile_no_scan", "feed_outage", "possible_relabel"}

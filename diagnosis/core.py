@@ -242,7 +242,10 @@ def unknowns_for(d: Diagnosis, store: Store, tl: Timeline) -> list[str]:
     if bn.kind == "possible_relabel":
         out.append(f"Whether label {bn.detail} is a replacement for {d.ids['carrier']} is not confirmed.")
     if bn.kind == "missed_connection" and tl.active_plan:
-        out.append("The rebooked departure is the airline's plan; no departure scan has confirmed it yet.")
+        plan = tl.active_plan.detail
+        planned = datetime.fromisoformat(plan["planned_departure"].replace("Z", "+00:00"))
+        out.append(f"The airline plans to fly it on {plan['flight']} departing {utc(planned)}; no departure scan "
+                   f"has confirmed that yet.")
     if d.stale.kind == "feed_lag":
         lag = store.rules.feed(store.shipments[d.ref]["carrier"])["expected_lag_hours"]
         out.append(f"{d.carrier_name} sends scans in batches up to {lag} hours late, so newer scans may not "

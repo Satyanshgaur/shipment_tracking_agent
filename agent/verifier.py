@@ -56,6 +56,7 @@ HEDGES = [
     "unable to confirm", "not able to confirm", "disagree", "conflict", "can't tell", "cannot tell", "not known",
     "yet to", "we're checking", "we are checking", "checking with", "not yet", "can't say", "cannot say",
     "may not", "might", "no scan", "not scanned", "hasn't scanned", "no tracking", "still being", "no further",
+    "isn't confirmed", "not yet confirmed", "hasn't been confirmed", "isn't known", "aren't sure", "plans to",
 ]
 
 PROBLEM_WORDS = r"\b(is|has been|got|seems|appears)\s+(delayed|stuck|lost|held)\b|\bthere is a (problem|delay|issue)\b"
@@ -291,7 +292,7 @@ DURATION = re.compile(r"\b(over|more than|at least|almost|nearly|about|around|ro
                       r"\b(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+(?:\.\d+)?)"
                       r"\s+(hour|day|week)s?\b(?!\s+(?:left|remaining|before|to go|until|typical|slow))", re.I)
 SILENCE_CONTEXT = re.compile(r"\b(scan|scanned|update|updated|moved|moving|changed|heard|stuck|waiting|quiet|"
-                             r"silent|news|sitting|sat)\b", re.I)
+                             r"silent|news|sitting|sat|transit|since|been)\b", re.I)
 UNIT_HOURS = {"hour": 1, "day": 24, "week": 168}
 
 
@@ -356,6 +357,9 @@ STATUS_TALK = re.compile(r"\d|\b(customs|arriv|deliver|estimate|on track|at risk
 
 
 WHERE_Q = re.compile(r"\bwhere\b|\blocation\b|\bwhereabouts\b", re.I)
+DELAY_Q = re.compile(r"\bhow (late|much delay|long (a|of a|is the) delay)\b|\bdelay(ed)? by\b|\bhow many days\b|"
+                     r"\bhow much (later|longer)\b|\bexpect\w*\b[^?]*\bdelay", re.I)
+FLIGHT_Q = re.compile(r"\b(flight|plane|depart\w*|take off|fly)\b", re.I)
 REQUEST = re.compile(r"\b(please|could you|can you|kindly|we need you to|requesting|request that)\b|\?", re.I)
 
 
@@ -370,6 +374,15 @@ def _completeness(reply: str, payload: dict, message: str, earlier: list[str] | 
         place = (ls.get("where") or "").split(",")[0].lower()
         if message and WHERE_Q.search(message) and place and place not in low:
             errors.append(f"they asked where it is; say where it was last seen ({ls['where']})")
+        vs = payload.get("estimate_vs_promised")
+        if message and DELAY_Q.search(message) and vs and "promised" not in low:
+            errors.append(f"they asked how late it will be; compare with the promised date: {vs}")
+        flight = payload.get("rebooked_flight")
+        if message and FLIGHT_Q.search(message) and flight:
+            day = flight["planned_departure"].split(",")[0]          # "Sun 6 Dec"
+            if flight["flight"].lower() not in low and not (_dates(day) & _dates(reply)):
+                errors.append(f"they asked about the flight; give the rebooked flight {flight['flight']} planned "
+                              f"{flight['planned_departure']} (the airline's plan, not yet confirmed)")
         action = payload.get("action_for_reader") or ""
         told_before = action and earlier and any(_numbers(action) <= _numbers(e) for e in earlier)
         if action and payload["audience"] in ("seller", "partner") and not told_before:
@@ -386,6 +399,11 @@ def _completeness(reply: str, payload: dict, message: str, earlier: list[str] | 
             missing = [r for r in troubled if r not in reply]
             errors.append(f"names some late / will-miss parcels but leaves out {', '.join(missing)}")
     return errors
+
+
+def _overlap(a: str, b: str) -> float:
+    wa, wb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return len(wa & wb) / max(1, len(wa | wb))
 
 
 def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | None = None,
@@ -426,6 +444,13 @@ def verify(reply: str, claims: list[dict], payload: dict, now_local: datetime | 
         errors.append("the diagnosis lists unknowns but the reply does not say what we don't know")
 
     errors += _completeness(reply, payload, message, earlier)   # already told them the action: no need to repeat
+
+    # a near-copy of an earlier reply: the customer asked again because the last answer didn't help
+    for e in earlier or []:
+        if len(reply) > 60 and len(e) > 60 and _overlap(reply, e) >= 0.7:
+            errors.append("this mostly repeats an earlier reply; answer the new question differently (e.g. say why "
+                          "there is no firmer answer, using what we don't know)")
+            break
 
     # a number that isn't on their account: say so plainly ("no information yet" hints that it exists)
     if payload.get("not_found_ids") and not re.search(r"\b(couldn't|could not|can't|cannot|unable to|didn't|did not)"
