@@ -40,11 +40,15 @@ uv run python -m diagnosis XS1013    # full diagnosis JSON for one shipment
 
 **Model.** By default the agent talks to a local OpenAI-compatible server on `:8080`.
 `scripts/serve_local.sh` starts llama.cpp's `llama-server` with Qwen3.5-4B Q4_K_M (fits a 6 GB laptop GPU).
+You don't need to start it yourself: `make chat`, `make web` and `make eval` start it when nothing answers on
+`:8080`, wait until it's ready, and stop it on exit (`scripts/with_model.sh`, log in `runs/llama.log`). A server
+that is already running, or a hosted provider set in `.env`, is left alone. `make serve-local` still runs it on
+its own.
 Set `LLAMA_SERVER` and `MODEL` to point at your own binary and GGUF. To use anything else, copy `.env.example` to `.env`:
 
 | backend | settings |
 |---|---|
-| local llama.cpp (default) | nothing, run `make serve-local` |
+| local llama.cpp (default) | nothing: `make chat` / `make web` start it |
 | Ollama | `LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=qwen3:4b` |
 | OpenAI / any compatible host | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` |
 | Anthropic | `uv sync --extra anthropic`, `LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` (default model `claude-opus-5-5`) |
